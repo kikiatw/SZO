@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<title>按鍵精靈批次文字替換工具</title>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background-color: #1e1e1e;
+    color: #d4d4d4;
+    font-family: "Microsoft JhengHei", "Segoe UI", sans-serif;
+    font-size: 13px;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  /* 頂部列 */
+  .top-bar {
+    background-color: #2c2c30;
+    border-bottom: 1px solid #3f3f46;
+    padding: 7px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .top-title {
+    font-size: 15px;
+    font-weight: bold;
+    color: #ffffff;
+  }
+  .top-options {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .chk-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    user-select: none;
+  }
+  select {
+    background-color: #3a3a3f;
+    color: #ffffff;
+    border: 1px solid #5a5a60;
+    padding: 3px 7px;
+    border-radius: 3px;
+    font-size: 13px;
+  }
+
+  /* 左右主區 */
+  .main {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .left-col {
+    width: 50%;
+    border-right: 2px solid #3f3f46;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .right-col {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background-color: #18191b;
+  }
+
+  .pane-bar {
+    background-color: #252528;
+    border-bottom: 1px solid #36363a;
+    border-top: 1px solid #36363a;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: bold;
+    color: #cccccc;
+    gap: 8px;
+  }
+  .left-col .pane-bar:first-child,
+  .right-col .pane-bar:first-child {
+    border-top: none;
+  }
+
+  /* 程式碼區：不換行 + 水平/垂直捲軸 */
+  .code-box {
+    width: 100%;
+    border: none;
+    outline: none;
+    resize: none;
+    white-space: pre;
+    overflow-x: auto;
+    overflow-y: auto;
+    background-color: #1b1c1e;
+    color: #e6db74;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 10pt;
+    line-height: 1.45;
+    padding: 8px 10px;
+  }
+  .source-box {
+    flex: 3;
+    min-height: 140px;
+  }
+  .result-box {
+    flex: 1;
+    background-color: #151719;
+    color: #9cdcfe;
+  }
+
+  /* 左下規則區：精簡高度 */
+  .rules-pane {
+    flex: 2;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    background-color: #212124;
+  }
+  .rules-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px;
+  }
+  .rule-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .rule-input {
+    flex: 1;
+    min-width: 70px;
+    background-color: #18181a;
+    color: #ffffff;
+    border: 1px solid #4c4c52;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-family: "Consolas", "Courier New", monospace;
+    font-size: 10pt;
+  }
+  .rule-input:focus {
+    outline: none;
+    border-color: #2196f3;
+  }
+  .arrow {
+    color: #888;
+    font-weight: bold;
+  }
+  .hit-tag {
+    min-width: 50px;
+    text-align: center;
+    font-size: 11px;
+    padding: 2px 5px;
+    border-radius: 3px;
+    background-color: #303035;
+    color: #aaa;
+  }
+  .hit-tag.ok {
+    background-color: #1b3b28;
+    color: #6ee7b7;
+  }
+  .hit-tag.none {
+    background-color: #422222;
+    color: #fca5a5;
+  }
+
+  /* 按鈕 */
+  button {
+    background-color: #3b3b40;
+    color: #ffffff;
+    border: 1px solid #585860;
+    padding: 3px 9px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-family: "Microsoft JhengHei", sans-serif;
+    font-size: 12px;
+  }
+  button:hover {
+    background-color: #4d4d54;
+  }
+  button.btn-blue {
+    background-color: #1565c0;
+    border-color: #1976d2;
+  }
+  button.btn-blue:hover {
+    background-color: #1976d2;
+  }
+  button.btn-green {
+    background-color: #2e7d32;
+    border-color: #388e3c;
+    font-weight: bold;
+  }
+  button.btn-green:hover {
+    background-color: #388e3c;
+  }
+  button.btn-red {
+    background-color: #7a2828;
+    border-color: #963232;
+  }
+  button.btn-red:hover {
+    background-color: #963232;
+  }
+  button.btn-done {
+    background-color: #d97706;
+    border-color: #f59e0b;
+  }
+
+  /* 右側分頁列 */
+  .set-tabs {
+    background-color: #232326;
+    border-bottom: 1px solid #343438;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .set-tab {
+    background-color: #2e2e32;
+    color: #bbbbbb;
+    border: 1px solid #45454b;
+    padding: 3px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+  }
+  .set-tab.active {
+    background-color: #1565c0;
+    color: #ffffff;
+    border-color: #1e88e5;
+    font-weight: bold;
+  }
+  .result-bar {
+    background-color: #1e2023;
+    border-bottom: 1px solid #323236;
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .info-msg {
+    font-size: 12px;
+    color: #90caf9;
+  }
+  .info-msg.warn {
+    color: #ffd54f;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 頂部列 -->
+  <div class="top-bar">
+    <div class="top-title">按鍵精靈批次文字替換器</div>
+    <div class="top-options">
+      <div>
+        <label for="fontSizeSel">字體 (Consolas)：</label>
+        <select id="fontSizeSel">
+          <option value="10pt" selected>10pt</option>
+          <option value="11pt">11pt</option>
+          <option value="12pt">12pt</option>
+          <option value="14pt">14pt</option>
+          <option value="18pt">18pt</option>
+        </select>
+      </div>
+      <label class="chk-item" title="有勾選時，只改大小寫完全一樣的字">
+        <input type="checkbox" id="chkCase" checked> 區分大小寫
+      </label>
+      <label class="chk-item" title="有勾選時，只改獨立的詞，不會改到別的字裡面的片段">
+        <input type="checkbox" id="chkWord"> 全字匹配
+      </label>
+    </div>
+  </div>
+
+  <!-- 左右主區 -->
+  <div class="main">
+    <!-- 左半：1. 原始碼 + 2. 替換規則 -->
+    <div class="left-col">
+      <div class="pane-bar">
+        <span>1. 原始碼 (Source — 不自動換行，可左右拉動)</span>
+        <button type="button" id="btnClearSource" class="btn-red">清空原始碼</button>
+      </div>
+      <textarea id="txtSource" class="code-box source-box" placeholder="把按鍵精靈原始碼貼在這裡..."></textarea>
+
+      <div class="rules-pane">
+        <div class="pane-bar">
+          <span>2. 替換規則 (自己填寫要改什麼，沒填不會動)</span>
+          <div style="display:flex; gap:5px;">
+            <button type="button" id="btnAddRule" class="btn-blue">＋新增一組</button>
+            <button type="button" id="btnCopySet" class="btn-green">複製成下一份</button>
+            <button type="button" id="btnDelSet" class="btn-red">刪除此份</button>
+          </div>
+        </div>
+        <div id="rulesBody" class="rules-body"></div>
+      </div>
+    </div>
+
+    <!-- 右半：3. 替換結果 -->
+    <div class="right-col">
+      <div class="pane-bar">
+        <span>3. 替換結果 (不自動換行，可左右拉動)</span>
+      </div>
+      <div id="setTabs" class="set-tabs"></div>
+      <div class="result-bar">
+        <span id="lblStatus" class="info-msg">請貼上原始碼並填寫替換規則</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <label class="chk-item" style="font-size:12px;">
+            <input type="checkbox" id="chkAutoNext" checked> 複製後跳下一份
+          </label>
+          <button type="button" id="btnCopyResult" class="btn-green" style="padding:4px 12px; font-size:13px;">複製結果</button>
+        </div>
+      </div>
+      <textarea id="txtResult" class="code-box result-box" readonly placeholder="替換後的結果會顯示在這裡..."></textarea>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // 每份資料結構：{ rules: [ { from: '', to: '' } ] }
+  var sets = [
+    {
+      rules: [
+        { from: '', to: '' },
+        { from: '', to: '' }
+      ]
+    }
+  ];
+  var currentSetIdx = 0;
+  var fontSize = '10pt';
+
+  var elSource = document.getElementById('txtSource');
+  var elResult = document.getElementById('txtResult');
+  var elRulesBody = document.getElementById('rulesBody');
+  var elSetTabs = document.getElementById('setTabs');
+  var elStatus = document.getElementById('lblStatus');
+  var elFontSel = document.getElementById('fontSizeSel');
+  var elChkCase = document.getElementById('chkCase');
+  var elChkWord = document.getElementById('chkWord');
+  var elChkAutoNext = document.getElementById('chkAutoNext');
+
+  function escapeRegex(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function applyFontSize() {
+    fontSize = elFontSel.value;
+    elSource.style.fontSize = fontSize;
+    elResult.style.fontSize = fontSize;
+    var inputs = elRulesBody.getElementsByTagName('input');
+    for (var i = 0; i < inputs.length; i++) {
+      inputs[i].style.fontSize = fontSize;
+    }
+  }
+
+  function getSetName(idx) {
+    var r = sets[idx].rules;
+    for (var i = 0; i < r.length; i++) {
+      if (r[i].to && r[i].to.replace(/^\s+|\s+$/g, '') !== '') {
+        return '第 ' + (idx + 1) + ' 份 (' + r[i].to.replace(/^\s+|\s+$/g, '') + ')';
+      }
+    }
+    return '第 ' + (idx + 1) + ' 份';
+  }
+
+  // 單次同時替換，避免規則互相覆蓋
+  function runReplace(src, ruleList) {
+    var counts = [];
+    var activeRules = [];
+    for (var i = 0; i < ruleList.length; i++) {
+      counts.push(0);
+      if (ruleList[i].from !== '') {
+        activeRules.push({
+          idx: i,
+          from: ruleList[i].from,
+          to: ruleList[i].to
+        });
+      }
+    }
+
+    if (!src || activeRules.length === 0) {
+      return { text: src, counts: counts, total: 0, zeroWarn: false };
+    }
+
+    // 較長的字串優先，避免短字串搶先切斷長字串
+    activeRules.sort(function(a, b) {
+      return b.from.length - a.from.length;
+    });
+
+    var caseSensitive = elChkCase.checked;
+    var wholeWord = elChkWord.checked;
+    var parts = [];
+    for (var j = 0; j < activeRules.length; j++) {
+      var pat = escapeRegex(activeRules[j].from);
+      if (wholeWord) {
+        pat = '(?<![A-Za-z0-9_])' + pat + '(?![A-Za-z0-9_])';
+      }
+      parts.push(pat);
+    }
+
+    var regex;
+    try {
+      regex = new RegExp(parts.join('|'), caseSensitive ? 'g' : 'gi');
+    } catch (err) {
+      // 舊環境若不支援 lookbehind，退回標準單字邊界
+      var fallbackParts = [];
+      for (var k = 0; k < activeRules.length; k++) {
+        var fp = escapeRegex(activeRules[k].from);
+        fallbackParts.push(wholeWord ? ('\\b' + fp + '\\b') : fp);
+      }
+      regex = new RegExp(fallbackParts.join('|'), caseSensitive ? 'g' : 'gi');
+    }
+
+    var total = 0;
+    var out = src.replace(regex, function(matched) {
+      for (var m = 0; m < activeRules.length; m++) {
+        var target = activeRules[m].from;
+        var same = caseSensitive
+          ? (matched === target)
+          : (matched.toLowerCase() === target.toLowerCase());
+        if (same) {
+          counts[activeRules[m].idx]++;
+          total++;
+          return activeRules[m].to;
+        }
+      }
+      return matched;
+    });
+
+    var zeroWarn = false;
+    for (var n = 0; n < ruleList.length; n++) {
+      if (ruleList[n].from !== '' && counts[n] === 0) {
+        zeroWarn = true;
+      }
+    }
+
+    return { text: out, counts: counts, total: total, zeroWarn: zeroWarn };
+  }
+
+  function refreshResultAndCounts() {
+    var src = elSource.value;
+    var currentSet = sets[currentSetIdx];
+    var res = runReplace(src, currentSet.rules);
+
+    elResult.value = res.text;
+
+    // 更新分頁按鈕文字與狀態
+    var tabButtons = elSetTabs.getElementsByTagName('button');
+    for (var i = 0; i < tabButtons.length; i++) {
+      tabButtons[i].textContent = getSetName(i);
+      tabButtons[i].className = (i === currentSetIdx) ? 'set-tab active' : 'set-tab';
+    }
+
+    // 更新每列命中次數
+    var tags = elRulesBody.getElementsByTagName('span');
+    var tagIdx = 0;
+    for (var r = 0; r < currentSet.rules.length; r++) {
+      // 略過箭頭 span，只找 hit-tag
+      while (tagIdx < tags.length && tags[tagIdx].className.indexOf('hit-tag') === -1) {
+        tagIdx++;
+      }
+      if (tagIdx < tags.length) {
+        var fromVal = currentSet.rules[r].from;
+        var c = res.counts[r];
+        if (!fromVal) {
+          tags[tagIdx].textContent = '-';
+          tags[tagIdx].className = 'hit-tag';
+        } else if (c > 0) {
+          tags[tagIdx].textContent = c + ' 處';
+          tags[tagIdx].className = 'hit-tag ok';
+        } else {
+          tags[tagIdx].textContent = '0 處';
+          tags[tagIdx].className = 'hit-tag none';
+        }
+        tagIdx++;
+      }
+    }
+
+    if (!src) {
+      elStatus.textContent = getSetName(currentSetIdx) + '：請在上方貼上原始碼';
+      elStatus.className = 'info-msg';
+    } else if (res.zeroWarn) {
+      elStatus.textContent = getSetName(currentSetIdx) + '：共替換 ' + res.total + ' 處（有規則出現 0 處，請檢查拼字或大小寫）';
+      elStatus.className = 'info-msg warn';
+    } else {
+      elStatus.textContent = getSetName(currentSetIdx) + '：已完成替換，共 ' + res.total + ' 處';
+      elStatus.className = 'info-msg';
+    }
+  }
+
+  function renderRulesAndTabs() {
+    elSetTabs.innerHTML = '';
+    for (var i = 0; i < sets.length; i++) {
+      (function(idx) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = (idx === currentSetIdx) ? 'set-tab active' : 'set-tab';
+        btn.textContent = getSetName(idx);
+        btn.onclick = function() {
+          currentSetIdx = idx;
+          renderRulesAndTabs();
+        };
+        elSetTabs.appendChild(btn);
+      })(i);
+    }
+
+    elRulesBody.innerHTML = '';
+    var rules = sets[currentSetIdx].rules;
+    for (var r = 0; r < rules.length; r++) {
+      (function(rIdx) {
+        var line = document.createElement('div');
+        line.className = 'rule-line';
+
+        var inpFrom = document.createElement('input');
+        inpFrom.type = 'text';
+        inpFrom.className = 'rule-input';
+        inpFrom.style.fontSize = fontSize;
+        inpFrom.placeholder = '原本字串 (自己填)';
+        inpFrom.value = rules[rIdx].from;
+        inpFrom.oninput = function() {
+          sets[currentSetIdx].rules[rIdx].from = this.value;
+          refreshResultAndCounts();
+        };
+
+        var arrow = document.createElement('span');
+        arrow.className = 'arrow';
+        arrow.textContent = '→';
+
+        var inpTo = document.createElement('input');
+        inpTo.type = 'text';
+        inpTo.className = 'rule-input';
+        inpTo.style.fontSize = fontSize;
+        inpTo.placeholder = '取代字串 (自己填)';
+        inpTo.value = rules[rIdx].to;
+        inpTo.oninput = function() {
+          sets[currentSetIdx].rules[rIdx].to = this.value;
+          refreshResultAndCounts();
+        };
+
+        var tag = document.createElement('span');
+        tag.className = 'hit-tag';
+        tag.textContent = '-';
+
+        var btnDel = document.createElement('button');
+        btnDel.type = 'button';
+        btnDel.textContent = '×';
+        btnDel.title = '刪除此組替換';
+        btnDel.onclick = function() {
+          if (sets[currentSetIdx].rules.length <= 1) {
+            sets[currentSetIdx].rules[0].from = '';
+            sets[currentSetIdx].rules[0].to = '';
+          } else {
+            sets[currentSetIdx].rules.splice(rIdx, 1);
+          }
+          renderRulesAndTabs();
+        };
+
+        line.appendChild(inpFrom);
+        line.appendChild(arrow);
+        line.appendChild(inpTo);
+        line.appendChild(tag);
+        line.appendChild(btnDel);
+        elRulesBody.appendChild(line);
+      })(r);
+    }
+
+    refreshResultAndCounts();
+  }
+
+  // 事件綁定
+  elFontSel.onchange = applyFontSize;
+  elChkCase.onchange = refreshResultAndCounts;
+  elChkWord.onchange = refreshResultAndCounts;
+  elSource.oninput = refreshResultAndCounts;
+
+  document.getElementById('btnClearSource').onclick = function() {
+    elSource.value = '';
+    refreshResultAndCounts();
+    elSource.focus();
+  };
+
+  document.getElementById('btnAddRule').onclick = function() {
+    sets[currentSetIdx].rules.push({ from: '', to: '' });
+    renderRulesAndTabs();
+  };
+
+  document.getElementById('btnCopySet').onclick = function() {
+    var clonedRules = [];
+    var curRules = sets[currentSetIdx].rules;
+    for (var i = 0; i < curRules.length; i++) {
+      clonedRules.push({ from: curRules[i].from, to: curRules[i].to });
+    }
+    sets.splice(currentSetIdx + 1, 0, { rules: clonedRules });
+    currentSetIdx = currentSetIdx + 1;
+    renderRulesAndTabs();
+  };
+
+  document.getElementById('btnDelSet').onclick = function() {
+    if (sets.length <= 1) {
+      sets[0] = { rules: [{ from: '', to: '' }, { from: '', to: '' }] };
+      currentSetIdx = 0;
+      renderRulesAndTabs();
+      return;
+    }
+    sets.splice(currentSetIdx, 1);
+    if (currentSetIdx >= sets.length) {
+      currentSetIdx = sets.length - 1;
+    }
+    renderRulesAndTabs();
+  };
+
+  document.getElementById('btnCopyResult').onclick = function() {
+    var text = elResult.value;
+    if (!text) {
+      return;
+    }
+    elResult.focus();
+    elResult.select();
+    try {
+      elResult.setSelectionRange(0, text.length);
+    } catch (e) {}
+
+    var ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+
+    if (ok) {
+      var btnCopy = document.getElementById('btnCopyResult');
+      var origText = btnCopy.textContent;
+      btnCopy.textContent = '✓ 已複製';
+      btnCopy.className = 'btn-green btn-done';
+
+      if (window.getSelection) {
+        try { window.getSelection().removeAllRanges(); } catch (e) {}
+      }
+
+      if (elChkAutoNext.checked && currentSetIdx < sets.length - 1) {
+        setTimeout(function() {
+          currentSetIdx++;
+          renderRulesAndTabs();
+        }, 250);
+      }
+
+      setTimeout(function() {
+        btnCopy.textContent = origText;
+        btnCopy.className = 'btn-green';
+      }, 1200);
+    } else {
+      alert('請直接在結果框按 Ctrl+A 全選後按 Ctrl+C 複製。');
+    }
+  };
+
+  applyFontSize();
+  renderRulesAndTabs();
+})();
+</script>
+</body>
+</html>

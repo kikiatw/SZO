@@ -1,0 +1,1431 @@
+[
+  {
+    "id": "fn_1798095125883",
+    "name": "換印信主程式",
+    "version": "v2.0",
+    "tags": [
+      "抽印信",
+      "主程式"
+    ],
+    "desc": "單線-交易石牌給四個小號\n多線-四個小號去拆解石牌\n單線-飛到欽差\n多線-四個小號去換成印信",
+    "params": [],
+    "returns": [],
+    "vars": [],
+    "code": "'*************************************************************\n'New Version 強迫症改版\n'1大王 = 4 頭目 = 16 仟長 = 64 百長 256 什長 = 1024 斥侯\n'Type 0: 校尉印信/100斥侯, 14個大王牌, 每次洗出143+1個斥侯印\n'\t(0, 14, 0, 56, 0, 224, 3, 131, 14, 14)\n'14個 * 4號 * 27Loop = 6組大王牌\n'Type 1: 都督印信/90百長, 235個大王牌, 每次洗出167+1個都督\n'\t(0, 235, 3, 175, 14, 190, 0, 0, 0, 0)\n'235個 * 4號 * 16Loop = 59組大王牌\n'Type 2: 中郎印信/65頭目, 14組大王牌, 每次洗出219+1個中狼將印\n'\t(14, 0, 0, 0, 0, 0, 0, 0, 0, 0)\n'14組 * 2號 * 2Loop = 56組大王牌\n'*************************************************************\nDeclare Function GetTickCount Lib \"kernel32\" Alias \"GetTickCount\" () As Long\nDimenv ThreadFlag0, ThreadFlag1, ThreadFlag2, ThreadFlag3\nDimenv HWND_ex, USER_ex, ID_ex\nDimenv SealType\n\nDim TimeFirst, TimeInterval\nDim dm_ret, KMData, Looper, xdm, ydm, i\nDim UserArr, HwndArr, KMArr, DmArr\nDim Funcdm, Funcdm0, Funcdm1, Funcdm2, Funcdm3\n\n'==========================設定區域============================\n   DmArr = Array(0, 0, 0, 0, 0)\n   KMArr = Array(0, 0, 0, 0, 0)\n UserArr = Array(\"dofu5\", \"RARA00\", \"RARA01\", \"RARA02\", \"RARA03\")\n HwndArr = Array(590730,197550,394088,394132,459650)\nSealType = 2\n'==========================設定區域============================\n\tSelect Case SealType\n\t\tCase 0\n\t\t\tLooper = 27\t'身上放6組大王牌\n\t\tCase 1\n\t\t\tLooper = 16\t'身上放59組大王牌\n\t\tCase 2\n\t\t\tLooper = 2\t'身上放56組大王牌\n\tEnd Select\n\n\t'綁定視窗 以及 激活視窗\n\tPlugin.RegDll.Reg (Plugin.sys.GetDir(0) + \"\\plugin\\dm\\dm.dll\") : Delay 500\n\tFor i = 0 To UBound(HwndArr)\n\t\tSet DmArr(i) = createobject(\"dm.dmsoft\")\n\t\tKMArr(i) = Plugin.bgkms6_10.KMTransform(HwndArr(i), 0)\n\t\tdm_ret = DmArr(i).SetPath(\"d:\\gua\\StoneChange\")\n\t\tdm_ret = DmArr(i).SetDict(0, \"d:\\gua\\StoneChange\\dm_soft.txt\")\n\t\tdm_ret = DmArr(i).BindWindow(HwndArr(i), \"dx2\", \"windows\", \"windows\", 0)\n\t\tCall Plugin.bgkms6_10.FakeWindowState(HwndArr(i), 1)\n\t\tTracePrint \"Active User: \" & UserArr(i) & \" Finish\"\n\t\tDelay 1000\n\tNext\n\t\n\tDo While Looper > 0\n\t\tTimeFirst = GetTickCount()\n\t\t' =============================================================\n\t\t' 1. 主線劇情：0號 帶隊飛到賞金獵人\n\t\t' =============================================================\n\t\tSet Funcdm = DmArr(0)\n\t\tCall fly() : Delay 1000\n\t\tFor i = 2 To UBound(HwndArr)\n\t\t\tSet Funcdm = DmArr(i)\n\t\t\tFuncdm.Moveto 400 - i * 50, 180 + i * 30\n\t\t\tDelay 200\n\t\t\tCall TDdmleft()\n\t\t\tDelay 500\n\t\tNext\n\t\tSet Funcdm = DmArr(0)\n\t\tKMData = KMArr(0)\n\t\t'選擇要洗哪一種\n\t\tSelect Case SealType\n\t\t\tCase 0\t'校尉,四線兌換\n\t\t\t\tCall TradeSystem(0, 1, 1)\n\t\t\t\tCall TradeSystem(0, 2, 1)\n\t\t\t\tCall TradeSystem(0, 3, 1)\n\t\t\t\tCall TradeSystem(0, 4, 1)\n\t\t\tCase 1\t'都督,四線兌換\n\t\t\t\tCall TradeSystem(0, 1, 1)\n\t\t\t\tCall TradeSystem(0, 2, 1)\n\t\t\t\tCall TradeSystem(0, 3, 1)\n\t\t\t\tCall TradeSystem(0, 4, 1)\n\t\t\tCase 2\t'中郎,兩線兌換\n\t\t\t\tCall TradeSystem(0, 1, 7)\n\t\t\t\tCall TradeSystem(0, 1, 7)\n\t\t\t\tCall TradeSystem(0, 2, 7)\n\t\t\t\tCall TradeSystem(0, 2, 7)\n\t\tEnd Select\n\t\t' =============================================================\n\t\t' 2. 同時啟動 4 個執行緒換石牌\n\t\t' ============================================================= \n\t\tTracePrint \"【多執行緒發動】同時開始大王牌換石牌！\"\n\t\tID_ex = 1\n\t\tThreadFlag0 = 0\n\t\tHWND_ex = HwndArr(ID_ex)\n\t\tUSER_ex = UserArr(ID_ex)\n\t\tBeginThread TD0MultStone\n\t\tDelay 1000\n\t\t\n\t\tID_ex = 2\n\t\tThreadFlag1 = 0\n\t\tHWND_ex = HwndArr(ID_ex)\t\t\n\t\tUSER_ex = UserArr(ID_ex)\n\t\tBeginThread TD1MultStone\n\t\tDelay 1000\n\t\t'中郎印不做\n\t\tIf SealType <> 2 Then \n\t\t\tID_ex = 3\n\t\t\tThreadFlag2 = 0\n\t\t\tHWND_ex = HwndArr(ID_ex)\t\t\n\t\t\tUSER_ex = UserArr(ID_ex)\n\t\t\tBeginThread TD2MultStone\n\t\t\tDelay 1000\n\t\t\t\n\t\t\tID_ex = 4\n\t\t\tThreadFlag3 = 0\n\t\t\tHWND_ex = HwndArr(ID_ex)\t\t\n\t\t\tUSER_ex = UserArr(ID_ex)\n\t\t\tBeginThread TD3MultStone\n\t\t\tDelay 1000\n\t\tElse \n\t\t\tThreadFlag2 = 1\n\t\t\tThreadFlag3 = 1\t\n\t\tEnd If\n\t\t\n\t\tWhile ThreadFlag0 = 0 OR ThreadFlag1 = 0 OR ThreadFlag2 = 0 OR ThreadFlag3 = 0\n\t\t\tDelay 500 ' 主執行緒在這裡喝茶，盯著分身有沒有做好\n\t\tWend\n\t\t' =============================================================\n\t\t' 3. 回到主線：大家都換好了，由 1號 帶隊飛去欽差大臣\n\t\t' =============================================================\n\t\tSet Funcdm = DmArr(1)\n\t\tCall fly() : Delay 1000\n\n\t\t' =============================================================\n\t\t' 4. 同時啟動 4 個執行緒換印信\n\t\t' =============================================================\t\t\t\n\t\tTracePrint \"【多執行緒發動】同時在各自後台介面換印信！\"\n\t\tID_ex = 1\n\t\tThreadFlag0 = 0\n\t\tHWND_ex = HwndArr(ID_ex)\n\t\tUSER_ex = UserArr(ID_ex)\n\t\tBeginThread TD0MultSeal\n\t\tDelay 1000\n\t\t\n\t\tID_ex = 2\n\t\tThreadFlag1 = 0\n\t\tHWND_ex = HwndArr(ID_ex)\t\t\n\t\tUSER_ex = UserArr(ID_ex)\n\t\tBeginThread TD1MultSeal\n\t\tDelay 1000\n\n\t\tIf SealType <> 2 Then\n\t\t\tID_ex = 3\n\t\t\tThreadFlag2 = 0\n\t\t\tHWND_ex = HwndArr(ID_ex)\n\t\t\tUSER_ex = UserArr(ID_ex)\n\t\t\tBeginThread TD2MultSeal\n\t\t\tDelay 1000\n\t\t\t\n\t\t\tID_ex = 4\n\t\t\tThreadFlag3 = 0\n\t\t\tHWND_ex = HwndArr(ID_ex)\t\t\n\t\t\tUSER_ex = UserArr(ID_ex)\n\t\t\tBeginThread TD3MultSeal\n\t\t\tDelay 1000\n\t\tElse \n\t\t\tThreadFlag2 = 1\n\t\t\tThreadFlag3 = 1\t\n\t\tEnd If\n\t\t\n\t\tWhile ThreadFlag0 = 0 OR ThreadFlag1 = 0 OR ThreadFlag2 = 0 OR ThreadFlag3 = 0\n\t\t\tDelay 500 \n\t\tWend\n\t\t\n\t\tTimeInterval = GetTickCount() - TimeFirst\n\t\tLooper = Looper - 1\n\t\tTracePrint \"本輪耗時: \" & TimeInterval & \", 剩餘次數=\" & Looper\n\t\tDelay 500\n\tLoop\nEndScript\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/24 17:23:34"
+  },
+  {
+    "id": "fn_1798005108025",
+    "name": "Fly()",
+    "version": "v1.0",
+    "tags": [
+      "跑定位"
+    ],
+    "desc": "純道人技能飛",
+    "params": [],
+    "returns": [],
+    "vars": [
+      {
+        "key": "FlyStr",
+        "val": "A01.bmp|A02.bmp|A03.bmp|A04.bmp = 道道道道"
+      }
+    ],
+    "code": "Sub Fly()\nDim chk_flg, chk_cnt, FlyStr\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\n\tFlyStr = \"A01.bmp|A02.bmp|A03.bmp|A04.bmp\"\t'道道道道\n\t\n\tchk_flg = 0\n\tchk_cnt = 0\n\tDo While chk_cnt < 2\n\t\tFuncdm.MoveTo 40, 540 : Delay 150\n\t\tdm_ret = Funcdm.FindPic(609, 485, 715, 565, FlyStr, \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\tIf dm_ret >= 0 And xdm >= 0 And ydm >= 0 Then\n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse\n\t\t\t' 僅在第一次沒找到時執行翻頁，避免最後一次翻完空轉\n\t\t\tIf chk_cnt = 0 Then\n\t\t\t\tFuncdm.MoveTo 620, 550 : Delay 200\n\t\t\t\tFuncdm.WheelDown : Delay 350\n\t\t\tEnd If\n\t\tEnd If\n\t\tchk_cnt = chk_cnt + 1\n\tLoop\n\t\n\t' 狀態分析與執行\n\tSelect Case chk_flg\n\t\tCase 0\n\t\t\tTracePrint \"【 Fly】翻頁後仍未找到縮地技能或縮地符\"\n\t\tCase 1\n\t\t\t' 移動到找到的圖示中心點並右鍵\n\t\t\tFuncdm.MoveTo xdm + 15, ydm + 15 : Delay 200\n\t\t\tCall TDdmright() : Delay 250\n\t\t\t'點遊戲畫面飛\n\t\t\tFuncdm.MoveTo 250, 200 : Delay 200\n\t\t\tCall TDdmright() : Delay 200\n\t\t\tCall TDdmright() : Delay 300\n\t\t\tFuncdm.MoveTo 400, 260 : Delay 100\t'走到旁邊一點\n\t\t\tCall TDdmleft() : Delay 1000\t\t'走路時間\n\t\t\tCall TDdmkey(117) : Delay 200\t\t'飛天技能移除, F2放照妖\n\t\t\tCall TDdmkey(117) : Delay 300\t\t'飛天技能移除, F2放照妖\n\tEnd Select\nEnd Sub\n",
+    "mermaid": "flowchart TD\n    A[\"開始 BackAttack\"] --> B[\"檢查頁數計數 chk_cnt < 2\"]\n    B -->|否| C[\"chk_flg = 0 未找到\"]\n    B -->|是| D[\"滑鼠移至 40, 540 避開遮擋\"]\n    D --> E[\"FindPic 搜尋 A01~A05\"]\n    E -->|找到| F[\"chk_flg = 1 跳出迴圈\"]\n    E -->|未找到| G{\"chk_cnt = 0?\"}\n    G -->|是| H[\"移至 620, 550 並 WheelDown 翻頁\"]\n    H --> I[\"chk_cnt + 1\"]\n    G -->|否| I\n    I --> B\n\n    F --> J[\"移至圖示中心點並右鍵 TDdmright\"]\n    J --> K{\"ret_dm = 4 遁天符?\"}\n    K -->|是| L[\"補按一次右鍵確保觸發\"]\n    K -->|否 道人技能| M[\"移至 250, 200 右鍵施放 3 次\"]\n    L --> N[\"滑鼠移至 40, 540 並等待 3000ms\"]\n    M --> N\n    C --> O[\"TracePrint 未找到縮地或遁天符\"]\n",
+    "updatedAt": "2026/12/24 14:49:14"
+  },
+  {
+    "id": "fn_1797573138388",
+    "name": "聖誕村打怪",
+    "version": "v1.0",
+    "tags": [
+      "主程式"
+    ],
+    "desc": "聖誕村打怪 - 多線",
+    "params": [],
+    "returns": [],
+    "vars": [],
+    "code": "Dimenv HWND_ex, ID_ex\nDim HwndArr\nDim Funcdm0, Funcdm1\n\n\tHwndArr = Array(328336)\n\tPlugin.RegDll.Reg (Plugin.sys.GetDir(0) + \"\\plugin\\dm\\dm.dll\")\n\n\tTracePrint \"【TD0 多執行緒發動】\"\n\tID_ex = 0\n\tHWND_ex = HwndArr(ID_ex) : Delay 200\n\tCall Plugin.bgkms6_10.FakeWindowState(HWND_ex, 1)\n\tBeginThread TD0Fight\n\tDelay 2000\n\n\t'TracePrint \"【TD1 多執行緒發動】\"\n\t'ID_ex = 1\n\t'HWND_ex = HwndArr(ID_ex) : Delay 200\n\t'Call Plugin.bgkms6_10.FakeWindowState(HWND_ex, 1)\n\t'BeginThread TD1Fight\n\t'Delay 2000\n\n\tDo\n\t\tTracePrint \"Prevent HALT\"\n\t\tDelay 1000 * 180\n\tLoop\nEndScript\n\n'********************** EXIT ***************************\nSub OnScriptExit()\n\tDim j, max_user, dm_ret\n\tOn Error Resume Next\n\tmax_user = UBound(HwndArr)\n\n\tIf IsObject(Funcdm0) Then\n\t\tdm_ret = Funcdm0.UnBindWindow()\n\t\tSet Funcdm0 = Nothing\n\tEnd If\n\n\tIf IsObject(Funcdm1) Then\n\t\tdm_ret = Funcdm1.UnBindWindow()\n\t\tSet Funcdm1 = Nothing\n\tEnd If\n\n\tFor j = 0 To max_user\n\t\tCall Plugin.bgkms6_10.RestoreWindowState(HwndArr(j))\n\tNext\n\n\tCall Plugin.RegDll.UnReg(Plugin.sys.GetDir(0) + \"\\plugin\\dm\\dm.dll\")\n\tMessageBox \"腳本已經安全停止，後台資源已全部釋放！\"\nEnd Sub\n\n'******************* Thread - 0 ************************\nSub TD0Fight()\n\tDim ID_rcv, HWND_rcv, FightStr, ScanMode, x1, y1, x2, y2\n\tDim ret_dm, pos, Fxdm, Fydm, dm_ret\n\n\tID_rcv = ID_ex\n\tHWND_rcv = HWND_ex\n\tFightStr = \"g1.bmp|g2.bmp|g3.bmp|g4.bmp|g5.bmp|g6.bmp|g7.bmp|g8.bmp|m1.bmp|m2.bmp|m3.bmp|m4.bmp|m5.bmp|m6.bmp|m7.bmp|m8.bmp|n1.bmp|n2.bmp|n3.bmp|n4.bmp|n5.bmp|n6.bmp|n7.bmp|n8.bmp|t1.bmp|t2.bmp|t3.bmp|t4.bmp|t5.bmp|t6.bmp|t7.bmp|t8.bmp|e1.bmp\"\n\n\tSet Funcdm0 = CreateObject(\"dm.dmsoft\")\n\tdm_ret = Funcdm0.SetPath(\"d:\\gua\\Fight\")\n\t'dm_ret = Funcdm0.SetDict(0, \"dm_soft.txt\")\n\tdm_ret = Funcdm0.BindWindow(HWND_rcv, \"gdi2\", \"windows\", \"windows\", 0)\n\tTracePrint \"執行緒 [TD0-\" & ID_rcv & \"] 啟動!!\"\n\tScanMode = 0\n\tDo While 1\n\tIf ScanMode = 0 Then \n\t\tx1 = 20 : y1 = 20 : x2 = 780 : y2 = 480\n\t\tScanMode = 1\n\tElse \n\t\tx1 = 200 : y1 = 100 : x2 = 550 : y2 = 330\n\t\tScanMode = 0\t\n\tEnd If\n\t\tret_dm = Funcdm0.FindPicE(x1, y1, x2, y2, FightStr, \"000000\", 0.9, 0) : Delay 50\n\t\tpos = Split(ret_dm, \"|\")\n'\t\tIf UBound(pos) >= 2 Then \n\t\t\tFxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 And Fydm > 0 Then\n\t\t\t\tFxdm = Fxdm + 3 : Fydm = Fydm + 3\n\t\t\t\tFuncdm0.MoveTo Fxdm, Fydm : Delay 100\n\t\t\t\tCall TD0dmright() : Delay 400\n\t\t\t\tFuncdm0.MoveTo 10, 540 : Delay 400\n\t\t\t\tTracePrint pos(0)\n\t\t\tEnd If\n'\t\tEnd If\n\t\tDelay 100\n\tLoop\nEnd Sub\n\nSub TD0dmkey(dm_key)\n\tFuncdm0.KeyDown dm_key\n\tDelay 50\n\tFuncdm0.KeyUp dm_key\nEnd Sub\n\nSub TD0dmleft()\n\tFuncdm0.LeftDown\n\tDelay 100\n\tFuncdm0.LeftUp\nEnd Sub\n\nSub TD0dmright()\n\tFuncdm0.RightDown\n\tDelay 100\n\tFuncdm0.RightUp\nEnd Sub\n\nSub TD0dmkeycomb(funckey, keyfunc)\n\tFuncdm0.KeyDown funckey\n\tDelay 200\n\tFuncdm0.KeyDown keyfunc\n\tDelay 150\n\tFuncdm0.KeyUp keyfunc\n\tDelay 100\n\tFuncdm0.KeyUp funckey\n\tDelay 100\nEnd Sub\n\n'******************* Thread - 1 ************************\nSub TD1Fight()\n\tDim ID_rcv, HWND_rcv, FightStr\n\tDim ret_dm, pos, Fxdm, Fydm, dm_ret\n\n\tID_rcv = ID_ex\n\tHWND_rcv = HWND_ex\n\tFightStr = \"g1.bmp|g2.bmp|g3.bmp|g4.bmp|g5.bmp|g6.bmp|g7.bmp|g8.bmp|m1.bmp|m2.bmp|m3.bmp|m4.bmp|m5.bmp|m6.bmp|m7.bmp|m8.bmp|n1.bmp|n2.bmp|n3.bmp|n4.bmp|n5.bmp|n6.bmp|n7.bmp|n8.bmp|t1.bmp|t2.bmp|t3.bmp|t4.bmp|t5.bmp|t6.bmp|t7.bmp|t8.bmp\"\n\n\tSet Funcdm1 = CreateObject(\"dm.dmsoft\")\n\tdm_ret = Funcdm1.SetPath(\"d:\\gua\\Fight\")\n\t'dm_ret = Funcdm1.SetDict(0, \"dm_soft.txt\")\n\tdm_ret = Funcdm1.BindWindow(HWND_rcv, \"dx2\", \"windows\", \"windows\", 0)\n\tTracePrint \"執行緒 [TD1-\" & ID_rcv & \"] 啟動!!\"\n\n\tDo While 1\n\t\tret_dm = Funcdm1.FindPicE(50, 50, 760, 470, FightStr, \"000000\", 0.9, 0) : Delay 50\n\t\tpos = Split(ret_dm, \"|\")\n\t\tIf UBound(pos) >= 2 Then\n\t\t\tFxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 And Fydm > 0 Then\n\t\t\t\tFxdm = Fxdm + 3 : Fydm = Fydm + 3\n\t\t\t\tFuncdm1.MoveTo Fxdm, Fydm : Delay 50\n\t\t\t\tCall TD1dmright() : Delay 300\n\t\t\t\tFuncdm1.MoveTo 10, 10 : Delay 300\n\t\t\tEnd If\n\t\tEnd If\n\t\tDelay 100\n\tLoop\nEnd Sub\n\nSub TD1dmkey(dm_key)\n\tFuncdm1.KeyDown dm_key\n\tDelay 50\n\tFuncdm1.KeyUp dm_key\nEnd Sub\n\nSub TD1dmleft()\n\tFuncdm1.LeftDown\n\tDelay 100\n\tFuncdm1.LeftUp\nEnd Sub\n\nSub TD1dmright()\n\tFuncdm1.RightDown\n\tDelay 100\n\tFuncdm1.RightUp\nEnd Sub\n\nSub TD1dmkeycomb(funckey, keyfunc)\n\tFuncdm1.KeyDown funckey\n\tDelay 200\n\tFuncdm1.KeyDown keyfunc\n\tDelay 150\n\tFuncdm1.KeyUp keyfunc\n\tDelay 100\n\tFuncdm1.KeyUp funckey\n\tDelay 100\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/23 16:23:41"
+  },
+  {
+    "id": "fn_1797558515214",
+    "name": "TDMultSell()",
+    "version": "v1.0",
+    "tags": [
+      "多線程",
+      "抽印信"
+    ],
+    "desc": "跑到小狸子處賣配方",
+    "params": [
+      {
+        "key": "ID_ex",
+        "val": "列印標籤"
+      },
+      {
+        "key": "HWND_ex",
+        "val": "傳入 Hwnd 物件"
+      },
+      {
+        "key": "USER_ex",
+        "val": "列印標籤"
+      }
+    ],
+    "returns": [
+      {
+        "key": "ThreadFlag",
+        "val": "Globall變數, 線程控制 ThreadFlag1/2/3/4"
+      }
+    ],
+    "vars": [
+      {
+        "key": "ID_rcv",
+        "val": "接收主程式來的Globall 變數"
+      },
+      {
+        "key": "HWND_rcv",
+        "val": "接收主程式來的Globall 變數"
+      },
+      {
+        "key": "USER_rcv",
+        "val": "接收主程式來的Globall 變數"
+      }
+    ],
+    "code": "Sub TDMultSell()\nDim ID_rcv, HWND_rcv, USER_rcv\n\n\tID_rcv = ID_ex\n\tHWND_rcv = HWND_ex\n\tUSER_rcv = USER_ex\n\t\n\tSet Funcdm = CreateObject(\"dm.dmsoft\")\n\tdm_ret = Funcdm.SetPath(\"d:\\gua\\SealChange\")\n\tdm_ret = Funcdm.SetDict(0, \"dm_soft.txt\")\n\tdm_ret = Funcdm.BindWindow(HWND_rcv, \"dx2\", \"windows\", \"windows\", 0)\n\tTracePrint \"執行緒 [\" & ID_rcv & \"] 啟動，使用大漠User: \" & USER_rcv\n\t\n\t' 同時執行你最得意的 ShopSell 販售與 49 萬交錢防線\n\tCall TDGotoRacon()\n\tCall TDShopSell()\n\n\t'結束線程, 解綁定\n\tdm_ret = Funcdm.UnBindWindow()\n\tSet Funcdm = Nothing\n\tThreadFlag = 1\t\nEnd Sub",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/22 09:58:30"
+  },
+  {
+    "id": "fn_1797557895493",
+    "name": "TDMultTips()",
+    "version": "v1.0",
+    "tags": [
+      "多線程",
+      "抽印信"
+    ],
+    "desc": "【印信】-->【抽錦囊】\n跑到賞金獵人處兌換錦囊並抽取錦囊丟垃圾",
+    "params": [
+      {
+        "key": "ID_ex",
+        "val": "列印標籤"
+      },
+      {
+        "key": "HWND_ex",
+        "val": "傳入 Hwnd 物件"
+      },
+      {
+        "key": "USER_ex",
+        "val": "列印標籤"
+      }
+    ],
+    "returns": [
+      {
+        "key": "ThreadFlag",
+        "val": "Globall變數, 線程控制 ThreadFlag1/2/3/4"
+      }
+    ],
+    "vars": [
+      {
+        "key": "ID_rcv",
+        "val": "接收主程式來的Globall 變數"
+      },
+      {
+        "key": "HWND_rcv",
+        "val": "接收主程式來的Globall 變數"
+      },
+      {
+        "key": "USER_rcv",
+        "val": "接收主程式來的Globall 變數"
+      },
+      {
+        "key": "PocketSize",
+        "val": "檢測包包空位"
+      },
+      {
+        "key": "Proc",
+        "val": "目前設定八輪"
+      }
+    ],
+    "code": "Sub TDMultTips()\nDim ID_rcv, HWND_rcv, USER_rcv\nDim PocketSize, Proc\n\n\tID_rcv = ID_ex\n\tHWND_rcv = HWND_ex\n\tUSER_rcv = USER_ex\n\n\tSet Funcdm = CreateObject(\"dm.dmsoft\")\n\tdm_ret = Funcdm.SetPath(\"d:\\gua\\SealChange\")\n\tdm_ret = Funcdm.SetDict(0, \"dm_soft.txt\")\n\tdm_ret = Funcdm.BindWindow(HWND_rcv, \"dx2\", \"windows\", \"windows\", 0)\n\tTracePrint \"執行緒 [\" & ID_rcv & \"] 啟動抽錦囊，User: \" & USER_rcv\n\t\n\t' 3. 啟動兌換錦囊抽獎到身上滿包\n\tPocketSize = TDCheckPocket(\"\") : Delay 200\n\tPocketSize = PocketSize - 1\n\tProc = 0\n\tWhile PocketSize > 12\n\t\tTracePrint \"包包空位有: \" & PocketSize & \" 格!\"\n\t\tCall TDGotoHunter(\"SealChange.bmp\")\t\n\t\tCall TDTipsChange(SealType, PocketSize) : Delay 300\t'印信換錦囊\n\t\tCall TDdmkey(115) : Delay 300\t\t\t\t\t\t'轉運符F4\n\t\tCall TDMissionEat(\"Tips.bmp\") : Delay 300\t\t\t'抽錦囊\n\t\tCall TDThrowTrash(SealType) : Delay 300\t\t\t\t'丟掉不要的垃圾 \n\t\tProc = Proc + 1\n\t\tPocketSize = TDCheckPocket(\"\") : Delay 100'檢查身上剩下多少空格\n\t\tPocketSize = PocketSize - 1\n\t\tIf Proc > 7 Then\n\t\t\tPocketSize = 0\n\t\tEnd If\n\tWend\n\tTracePrint \"本組印信兌換了 \" & Proc & \" 輪\"\n\n\t' 4. 東西滿了，標記下班，退出 Sub 之後執行緒自動死亡釋放\n\tdm_ret = Funcdm.UnBindWindow()\n\tSet Funcdm = Nothing\n\tThreadFlag = 1\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/22 10:01:20"
+  },
+  {
+    "id": "fn_1797393410130",
+    "name": "TDMultStone()",
+    "version": "v1.0",
+    "tags": [
+      "多線程",
+      "抽印信"
+    ],
+    "desc": "【石牌】-->【分解石牌】\n跑到賞金獵人處分解石牌",
+    "params": [
+      {
+        "key": "ID_ex",
+        "val": "列印標籤"
+      },
+      {
+        "key": "HWND_ex",
+        "val": "傳入 Hwnd 物件"
+      },
+      {
+        "key": "USER_ex",
+        "val": "列印標籤"
+      }
+    ],
+    "returns": [
+      {
+        "key": "ThreadFlag",
+        "val": "Globall變數, 線程控制 ThreadFlag1/2/3/4"
+      }
+    ],
+    "vars": [
+      {
+        "key": "ID_rcv",
+        "val": "接收主程式來的Globall 變數"
+      },
+      {
+        "key": "HWND_rcv",
+        "val": "接收主程式來的Globall 變數"
+      },
+      {
+        "key": "USER_rcv",
+        "val": "接收主程式來的Globall 變數"
+      }
+    ],
+    "code": "Sub TDMultStone()\nDim ID_rcv, HWND_rcv, USER_rcv\n\n\tID_rcv = ID_ex\n\tHWND_rcv = HWND_ex\n\tUSER_rcv = USER_ex\n\n\tSet Funcdm = CreateObject(\"dm.dmsoft\")\n\tdm_ret = Funcdm.SetPath(\"d:\\gua\\StoneChange\")\n\tdm_ret = Funcdm.SetDict(0, \"dm_soft.txt\")\n\tdm_ret = Funcdm.BindWindow(HWND_rcv, \"dx2\", \"windows\", \"windows\", 0)\n\tTracePrint \"執行緒 [TD-\" & ID_rcv & \"] 啟動石牌兌換，User: \" & USER_rcv\n\t\n\t'跑賞金獵人,分解石牌\n\tCall TDGotoHunter(\"StoneChange.bmp\")\n\tCall TDStoneChange(SealType)\n\t\n\t'結束線程, 解綁定\n\tdm_ret = Funcdm.UnBindWindow()\n\tSet Funcdm = Nothing\t\n\tThreadFlag = 1\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/23 16:48:30"
+  },
+  {
+    "id": "fn_1797391477830",
+    "name": "TDMultSeal()",
+    "version": "v1.0",
+    "tags": [
+      "多線程",
+      "抽印信"
+    ],
+    "desc": "【石牌】-->【印信】\n跑到欽差大臣處兌換印信",
+    "params": [
+      {
+        "key": "ID_ex",
+        "val": "列印標籤"
+      },
+      {
+        "key": "HWND_ex",
+        "val": "傳入 Hwnd 物件"
+      },
+      {
+        "key": "USER_ex",
+        "val": "列印標籤"
+      }
+    ],
+    "returns": [
+      {
+        "key": "ThreadFlag",
+        "val": "Globall變數, 線程控制 ThreadFlag1/2/3/4"
+      }
+    ],
+    "vars": [
+      {
+        "key": "ID_rcv",
+        "val": "接收主程式來的Globall 變數"
+      },
+      {
+        "key": "HWND_rcv",
+        "val": "接收主程式來的Globall 變數"
+      },
+      {
+        "key": "USER_rcv",
+        "val": "接收主程式來的Globall 變數"
+      }
+    ],
+    "code": "Sub TDMultSeal()\nDim ID_rcv, HWND_rcv, USER_rcv\n\n\tID_rcv = ID_ex\n\tHWND_rcv = HWND_ex\n\tUSER_rcv = USER_ex\n\t\n\tSet Funcdm = CreateObject(\"dm.dmsoft\")\n\tdm_ret = Funcdm.SetPath(\"d:\\gua\\StoneChange\")\n\tdm_ret = Funcdm.SetDict(0, \"dm_soft.txt\")\n\tdm_ret = Funcdm.BindWindow(HWND_rcv, \"dx2\", \"windows\", \"windows\", 0)\n\tTracePrint \"執行緒 [TD-\" & ID_rcv & \"] 啟動印信兌換，User: \" & USER_rcv\n\t\n\t'跑欽差, 換印信\n\tCall TDGotoEnvoy(SealType)\n\tCall TDSealChange(SealType)\n\t\n\t'結束線程, 解綁定\n\tdm_ret = Funcdm.UnBindWindow()\n\tSet Funcdm = Nothing\n\tThreadFlag = 1\nEnd Sub",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/22 09:58:22"
+  },
+  {
+    "id": "fn_1797228609993",
+    "name": "TDStoneChange(SealType)",
+    "version": "v1.0",
+    "tags": [
+      "交易系統",
+      "抽印信"
+    ],
+    "desc": "使用石牌跟賞金獵人換【印信】",
+    "params": [
+      {
+        "key": "SealType",
+        "val": "欲兌換印信種類, 校尉 = 0, 都督 = 1, 中郎 = 2"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "TargetBMP",
+        "val": "目標物圖字串. 副程式內自選兌換種類"
+      },
+      {
+        "key": "ChangeArr",
+        "val": "兌換石牌的固定陣列"
+      }
+    ],
+    "code": "'*************************************************************\n'1大王 = 4 頭目 = 16 仟長 = 64 百長 256 什長 = 1024 斥侯\n'Type 0: 校尉印信/100斥侯, 14個大王牌, 每次洗出143+1個斥侯印\n'\t(0, 14, 0, 56, 0, 224, 3, 131, 14, 14)\n'Type 1: 都督印信/90百長, 235個大王牌, 每次洗出167+1個都督\n'\t(0, 235, 3, 175, 14, 190, 0, 0, 0, 0)\n'Type 2: 中郎印信/65頭目, 14組大王牌, 每次洗出219+1個中狼將印\n'\t(14, 0, 0, 0, 0, 0, 0, 0, 0, 0)\n'*************************************************************\nSub TDStoneChange(SealType)\nDim chk_flg, j, k\nDim ChangeArr, TargetBMP, GroupQty, SingleQty\nDim ret_dm, pos, Fxdm, Fydm\n\n\tSelect Case SealType\n\t\tCase 0 : ChangeArr = Array(0, 14, 0, 56, 0, 224, 3, 131, 14, 14)\n\t\tCase 1 : ChangeArr = Array(0, 235, 3, 175, 14, 190, 0, 0, 0, 0)\n\t\tCase 2 : ChangeArr = Array(14, 0, 0, 0, 0, 0, 0, 0, 0, 0)\n\tEnd Select\n\tFor j = 0 To 8 Step 2\n\t\tGroupQty = ChangeArr(j)\n\t\tSingleQty = ChangeArr(j + 1)\n\t\tIf GroupQty > 0 Or SingleQty > 0 Then \n\t\t\tSelect Case j\n\t\t\t\tCase 0 : TargetBMP = \"P_DAWAN.bmp\"\t\t'大王\n\t\t\t\tCase 2 : TargetBMP = \"P_TOUMU.bmp\"\t\t'頭目\n\t\t\t\tCase 4 : TargetBMP = \"P_QIANZHANG.bmp\"\t'仟長\n\t\t\t\tCase 6 : TargetBMP = \"P_BAIZHANG.bmp\"\t'佰長\n\t\t\t\tCase 8 : TargetBMP = \"P_SHIZHANG.bmp\"\t'拾長\n\t\t\tEnd Select\n\t\t\t'依照陣列判斷點到正確地方\n\t\t\tchk_flg = 0\n\t\t\tWhile chk_flg = 0\n\t\t\t\tret_dm = Funcdm.FindPicE(190, 84, 525, 327, TargetBMP, \"000000\", 0.9, 0) : Delay 100\n\t\t\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\tIf Fxdm > 0 And Fydm > 0 Then \n\t\t\t\t\tFxdm = Fxdm + 100 : Fydm = Fydm + 10\n\t\t\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 200\n\t\t\t\t\tchk_flg = 1\n\t\t\t\tElse\n\t\t\t\t\tFuncdm.MoveTo 766, 320 : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 500\n\t\t\t\tEnd If\n\t\t\tWend\n\t\t\t'組別先搞\n\t\t\tIf GroupQty > 0 Then \n\t\t\t\tFor k = 0 To GroupQty + 1\n\t\t\t\t\t'填寫數量(兌換印信介面)\n\t\t\t\t\tFuncdm.MoveTo 702, 398 : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 200\n\t\t\t\t\tCall TDInputQty(\"255\")\n\t\t\t\t\t'兌換\n\t\t\t\t\tFuncdm.MoveTo 655, 430 : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\t\t\t'確定兌換 \n\t\t\t\t\tFuncdm.MoveTo 435, 345 : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\t\tNext\n\t\t\tEnd If\n\t\t\t'後搞零散\n\t\t\tIf SingleQty > 0 Then \n\t\t\t\tFor k = 0 To 1\n\t\t\t\t\t'填寫數量(兌換印信介面)\n\t\t\t\t\tFuncdm.MoveTo 702, 398 : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 200\n\t\t\t\t\tCall TDInputQty(CStr(SingleQty))\n\t\t\t\t\t'兌換\n\t\t\t\t\tFuncdm.MoveTo 655, 430 : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\t\t\t'確定兌換 \n\t\t\t\t\tFuncdm.MoveTo 435, 345 : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\t\tNext\n\t\t\tEnd If\n\t\tEnd If\n\tNext\n\tCall TDdmkey(27) : Delay 300\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/23 16:48:01"
+  },
+  {
+    "id": "fn_1797165858112",
+    "name": "TDSealChange(SealType)",
+    "version": "v1.0",
+    "tags": [
+      "交易系統",
+      "抽印信"
+    ],
+    "desc": "使用石牌跟欽差換【印信】",
+    "params": [
+      {
+        "key": "SealType",
+        "val": "欲兌換印信種類, 校尉 = 0, 都督 = 1, 中郎 = 2"
+      }
+    ],
+    "returns": [],
+    "vars": [],
+    "code": "/*********************************************************************\n石牌換印信\n*********************************************************************/\nSub TDSealChange(SealType)\nDim SealQty, TargetBMP\nDim ret_dm, pos, Fxdm, Fydm\n\tSelect Case SealType\n\t\tCase 0 : TargetBMP = \"S_XiaoWei.bmp\" : SealQty = 143\t'校尉\n\t\tCase 1 : TargetBMP = \"S_DuDu.bmp\" : SealQty = 167\t\t'都督\n\t\tCase 2 : TargetBMP = \"S_ZhongLang.bmp\" : SealQty = 219\t'中郎將\n\tEnd Select\n\n\tret_dm = Funcdm.FindPicE(190, 150, 525, 195, TargetBMP, \"000000\", 0.9, 0) : Delay 100\n\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\tIf Fxdm > 0 And Fydm > 0 Then \n\t\tFxdm = Fxdm + 100 : Fydm = Fydm + 10\n\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\tCall TDdmleft() : Delay 200\n\tEnd If\n\t'填寫數量(兌換印信介面)\n\tFuncdm.MoveTo 702, 398 : Delay 100\n\tCall TDdmleft() : Delay 200\n\tCall TDInputQty(CStr(SealQty))\n\t'兌換\n\tFuncdm.MoveTo 655, 430 : Delay 100\n\tCall TDdmleft() : Delay 300\n\t'確定兌換 \n\tFuncdm.MoveTo 435, 345 : Delay 100\n\tCall TDdmleft() : Delay 300\n\t'再來一次 一個\n\tFuncdm.MoveTo 702, 398 : Delay 100\n\tCall TDdmleft() : Delay 200\n\tCall TDInputQty(\"1\")\n\tFuncdm.MoveTo 655, 430 : Delay 100\n\tCall TDdmleft() : Delay 300\n\tFuncdm.MoveTo 435, 345 : Delay 100\n\tCall TDdmleft() : Delay 300\n\t\n\tCall TDdmkey(27) : Delay 300\n\tTracePrint \"【TDSealChange】石牌兌換印信完成！\"\t\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/22 09:48:51"
+  },
+  {
+    "id": "fn_1797146663244",
+    "name": "TDGotoEnvoy(SealType)",
+    "version": "v1.0",
+    "tags": [
+      "跑定位",
+      "抽印信"
+    ],
+    "desc": "找到欽差大臣【進入換印信】兌換介面",
+    "params": [
+      {
+        "key": "SealType",
+        "val": "欲兌換印信種類, 校尉 = 0, 都督 = 1, 中郎 = 2"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "xy_step",
+        "val": "目前 X,Y 的 Step 都是30點"
+      }
+    ],
+    "code": "Sub TDGotoEnvoy(SealType)\nDim ret_dm, pos, Fxdm, Fydm\nDim j, k, x1, y1, x2, y2, xy_step\nDim chk_flg, envoy_chk, ChangeType\n\n\tSelect Case SealType\n\t\tCase 0 : ChangeType = \"SealNormal.bmp\"\t'校尉\n\t\tCase 1 : ChangeType = \"SealFast.bmp\"\t'都督\n\t\tCase 2 : ChangeType = \"SealFast.bmp\"\t'中郎\n\tEnd Select\n\t\n\tx1 = 300 : y1 = 80\n\tx2 = x1 + 200 : y2 = y1 + 280\n\txy_step = - 30 \n\t\n\tchk_flg = 0\n\tWhile chk_flg = 0\n\t\tenvoy_chk = 0\n\t\tFor j = x2 To x1 Step xy_step\n\t\t\tFor k = y1 To y2 Step - xy_step \n\t\t\t\tFuncdm.MoveTo j, k : Delay 100\n\t\t\t\tret_dm = Funcdm.FindStrE(j - 100, k - 100, j + 100, k + 50, \"Envoy\", \"FFFFFF-000000\", 0.9) : Delay 100\n\t\t\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\t\t\tFxdm = Fxdm + 20 : Fydm = Fydm + 30\n\t\t\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 3000\n\t\t\t\t\tenvoy_chk = 1\n\t\t\t\t\tExit For\n\t\t\t\tEnd If\n\t\t\tNext\n\t\t\tIf envoy_chk = 1 Then \n\t\t\t\tExit For\n\t\t\tEnd If\n\t\tNext\n\t\t\n\t\tIf envoy_chk = 1 Then \n\t\t\tFuncdm.MoveTo 150, 290 : Delay 200\n\t\t\tret_dm = Funcdm.FindPicE(25, 115, 85, 160, \"envoy.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 and Fydm > 0 Then \n\t\t\t\tchk_flg = 1\n\t\t\t\tCall TDdmright() : Delay 100\n\t\t\t\tCall TDdmright() : Delay 100\n\t\t\t\tCall TDdmright() : Delay 500\n\t\t\tElse\n\t\t\t\tTracePrint \"【TDGotoEnvoy】有找到名字但沒開出對話框，原地重新掃描...\"\n\t\t\tEnd If\n\t\tEnd If\n\tWend\n\t\n\tchk_flg = 0\n\tWhile chk_flg = 0\n\t\tenvoy_chk = 0\n\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\t'ret_dm = Funcdm.FindPicE(92, 184, 195, 203, \"SealNormal.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t'ret_dm = Funcdm.FindPicE(92, 200, 195, 220, \"SealFast.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\tret_dm = Funcdm.FindPicE(92, 184, 195, 220, ChangeType, \"000000\", 0.9, 0) : Delay 100\n\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 And Fydm > 0 Then \n\t\t\tFxdm = Fxdm + 100 : Fydm = Fydm + 10\n\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\tCall TDdmleft() : Delay 500\n\t\t\tCall TDdmright() : Delay 500\n\t\t\tenvoy_chk = 1\n\t\tEnd If\n\t\t\n\t\tIf envoy_chk = 1 Then \n\t\t\tret_dm = Funcdm.FindPicE(370, 330, 425, 355, \"CheckChange.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 And Fydm > 0 Then \n\t\t\t\tchk_flg = 1\n\t\t\tEnd If\n\t\tEnd If\n\tWend\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/22 09:48:37"
+  },
+  {
+    "id": "fn_1796974229063",
+    "name": "TDShopSell()",
+    "version": "v1.0",
+    "tags": [
+      "交易系統",
+      "抽印信"
+    ],
+    "desc": "到小狸子處出售配方, 超過49萬買擺攤物品清理身上的金錢",
+    "params": [],
+    "returns": [],
+    "vars": [
+      {
+        "key": "Cleaner",
+        "val": "一般來說都是 \"dofu7\" 擺攤"
+      },
+      {
+        "key": "RealMoney",
+        "val": "TDCheckMoney(1)"
+      },
+      {
+        "key": "EstMoney",
+        "val": "TDCheckMoney(2)"
+      },
+      {
+        "key": "Click_Flag",
+        "val": "有賣過東西就被設置1, 主要是看要不要點選賣出->是"
+      },
+      {
+        "key": "end_flg",
+        "val": "結束販售標籤"
+      },
+      {
+        "key": "current_sell_cnt",
+        "val": "每20次送出一次賣出->是"
+      },
+      {
+        "key": "Clean_flg",
+        "val": "檢查身上的錢錢是否清乾淨"
+      }
+    ],
+    "code": "/*********************************************************************\n販售物品\n*********************************************************************/\nSub TDShopSell()\nDim x1, y1, x2, y2, row, k\nDim Cleaner\nDim RealMoney, EstMoney \nDim Click_Flag, end_flg, current_sell_cnt, Clean_flg, chk_flg\nDim ret_dm, pos, Fxdm, Fydm\n\t\n\tCleaner = \"dofu7\"\n\t'進商店前需要檢查嗎?\n\t'end_flg 販售終了\n\tend_flg = 0 \n\tDo While end_flg = 0\n\t\tcurrent_sell_cnt = 0 \n\t\tClick_Flag = 0 '滿20W or 賣完了要點選售出\n\t\tDo While current_sell_cnt < 20\n\t\t\tFor row = 0 To 4\n\t\t\t\tx1 = 8\n\t\t\t\ty1 = 141 + row * 33\n\t\t\t\tx2 = 41\n\t\t\t\ty2 = y1 + 33\n\t\t\t\tret_dm = Funcdm.FindPicE(x1, y1, x2, y2, \"ShopBlank.bmp\", \"000000\", 0.9, 0)\n\t\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\t'賣光了?\n\t\t\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\t\t\tend_flg = 1 \n\t\t\t\t\tExit For \n\t\t\t\t'沒賣光繼續賣\n\t\t\t\tElse \n\t\t\t\t\t'先檢查錢是否超過49萬, 超過跳出去\n\t\t\t\t\tRealMoney = TDCheckMoney(1) \n\t\t\t\t\tEstMoney  = TDCheckMoney(2) \n\t\t\t\t\tIf (RealMoney + EstMoney) >= 49 Then \n\t\t\t\t\t\tTracePrint \"【TDShopSell】當前現有 \" & RealMoney & \" 萬 + 預估 \" & EstMoney & \" 萬，停止點擊！\"\n\t\t\t\t\t\tcurrent_sell_cnt = 99 \n\t\t\t\t\t\tExit For \n\t\t\t\t\tEnd If\n\t\t\t\t\t'正常流程, 點選販賣品\n\t\t\t\t\tFuncdm.MoveTo x1 + 15, y1 + 15 : Delay 80\n\t\t\t\t\tCall TDdmleft() : Delay 120\n\t\t\t\t\tcurrent_sell_cnt = current_sell_cnt + 1\n\t\t\t\t\tClick_Flag = 1 \n\t\t\t\t\t'批次販售超過20個點選一次賣出\n\t\t\t\t\tIf current_sell_cnt >= 20 Then\n\t\t\t\t\t\tExit For\n\t\t\t\t\tEnd If\n\t\t\t\tEnd If\n\t\t\tNext\n\t\t\t'end_flg賣光了, current_sell_cnt超過20要跳出去按賣出\n\t\t\tIf end_flg = 1 OR current_sell_cnt >= 20 Then\n\t\t\t\tExit Do \n\t\t\tEnd If\n\t\t\t'當前五個已經點選了, 往下翻五個\n\t\t\tFor k = 1 To 5\n\t\t\t\tFuncdm.WheelDown : Delay 50\n\t\t\tNext\n\t\t\tDelay 200 \n\t\tLoop \n\t\t'點選售出, 含防呆\n\t\tIf Click_Flag = 1 Then \n\t\t\tchk_flg = 0\n\t\t\tWhile chk_flg = 0\n\t\t\t\tFuncdm.MoveTo 80, 385 : Delay 100 '點售出\n\t\t\t\tCall TDdmleft() : Delay 500 \n\t\t\t\tret_dm = Funcdm.FindPicE(310, 140, 480, 470, \"YES.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\tIf Fxdm > 0 And Fydm > 0 Then \n\t\t\t\t\tFuncdm.MoveTo Fxdm + 10, Fydm + 7 : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 500\n\t\t\t\t\tchk_flg = 1\n\t\t\t\tEnd If\n\t\t\t\tFuncdm.MoveTo 80, 385 : Delay 100 '移開而已\n\t\t\t\tIf chk_flg = 1 Then \n\t\t\t\t\tret_dm = Funcdm.FindPicE(310, 140, 480, 470, \"YES.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\t\tIf Fxdm > 0 And Fydm > 0 Then \n\t\t\t\t\t\tchk_flg = 0\n\t\t\t\t\tEnd If\n\t\t\t\tEnd If\n\t\t\tWend\n\t\tEnd If\n\t\t'檢查當前有多少錢,如果沒有超過49萬就繼續\n\t\tRealMoney = TDCheckMoney(1) \n\t\tIf RealMoney >= 49 Then\n\t\t\tTracePrint \"【TDShopSell】身上已有 \" & RealMoney & \" 萬，觸發交錢流程！\"\n\t\t\t'esc 脫離小狸子\n\t\t\tCall TDdmkey(27) : Delay 300\n\t\t\tClean_flg = 0\n\t\t\tWhile Clean_flg = 0\n\t\t\t\tCall TDCleanMoney(Cleaner)\n\t\t\t\tRealMoney = TDCheckMoney(0)\n\t\t\t\tIf RealMoney < 10 Then \n\t\t\t\t\tClean_flg = 1\n\t\t\t\tElse \n\t\t\t\t\t'跑一下\n\t\t\t\tEnd If\n\t\t\tWend\n\t\tEnd If\n\t\t\n\t\tIf end_flg = 0 Then \n\t\t\tCall TDGotoRacon(0, 0)\n\t\tElse\n\t\t\tCall TDdmkey(27) : Delay 300\n\t\t\tExit Do\n\t\tEnd If\n\tLoop \n\n\tTracePrint \"【TDShopSell】販售結束\"\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/22 08:34:15"
+  },
+  {
+    "id": "fn_1796893048809",
+    "name": "TDCleanMoney(SaveUser)",
+    "version": "v1.0",
+    "tags": [
+      "交易系統",
+      "抽印信"
+    ],
+    "desc": "清理身上的金錢\n- 買擺攤 49 萬的物品\n- 檢查身上的金錢 < 2 萬跳出",
+    "params": [
+      {
+        "key": "SaveUser",
+        "val": "擺攤人物的OCR名稱"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "chk_money",
+        "val": "< 2萬退出"
+      }
+    ],
+    "code": "/*********************************************************************\n買擺攤交錢系統\n*********************************************************************/\nSub TDCleanMoney(SaveUser)\nDim chk_flg, chk_cnt, chk_money\nDim ret_dm, pos, Fxdm, Fydm\n\tTracePrint \"【TDCleanMoney】擺攤人: \" & SaveUser : Delay 500\n\n\tchk_cnt = 0\n\tDo While chk_cnt < 4\n\t\tchk_flg = 0\n\t\t'SaveUser直接擺攤, 辨識擺攤\n\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\tret_dm = Funcdm.FindStrE(50, 50, 750, 480, SaveUser, \"212021-000000\", 0.9) : Delay 100\n\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\tFxdm = Fxdm - 14 : Fydm = Fydm - 8\n\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\tCall TDdmleft() : Delay 200\n\t\t\tchk_flg = 1\n\t\tEnd If\n\t\t'辨識進入買賣\n\t\tIf chk_flg = 1 Then \n\t\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\t\tret_dm = Funcdm.FindStrE(57, 72, 180, 86, SaveUser, \"FFFFFF-000000\", 0.9) : Delay 100\n\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\t\tFuncdm.MoveTo 134, 156 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\t\tFuncdm.MoveTo 80, 385 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\t\tFuncdm.MoveTo 204, 340 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\t\tFuncdm.MoveTo 180, 307 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\t\tCall TDdmkey(27) : Delay 500\t\n\t\t\tEnd If\n\t\tElse \n\t\t\tTracePrint \"沒點進擺攤\"\n\t\tEnd If\n\t\t\n\t\t'檢查身上的金錢\n\t\tchk_money = TDCheckMoney(0)\n\t\tIf chk_money > 2 Then \n\t\t\t'沒有清掉金錢, 我建議跑一下\n\t\t\t'Call TDLocateW(LocatePic, xa, ya)\n\t\tElse \n\t\t\t'清掉了, 跳出\n\t\t\tExit Do\n\t\tEnd If\n\t\tchk_cnt = chk_cnt + 1\n\tLoop\nEnd Sub\n",
+    "mermaid": "",
+    "updatedAt": "2026/12/22 09:47:28"
+  },
+  {
+    "id": "fn_1796870755502",
+    "name": "TDTipsChange(SealType, SealQty)",
+    "version": "v1.0",
+    "tags": [
+      "交易系統",
+      "抽印信"
+    ],
+    "desc": "使用印信跟賞金獵人換【錦囊】",
+    "params": [
+      {
+        "key": "SealQty",
+        "val": "欲兌換的錦囊數量"
+      },
+      {
+        "key": "SealType",
+        "val": "欲兌換錦囊種類, 校尉 = 0, 都督 = 1, 中郎 = 2"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "TargetBMP",
+        "val": "目標物圖字串. 副程式內自選兌換種類"
+      }
+    ],
+    "code": "/*********************************************************************\n印信換錦囊\n*********************************************************************/\nSub TDTipsChange(SealType, SealQty)\nDim chk_flg, TargetBMP\nDim ret_dm, pos, Fxdm, Fydm\n\n\tSelect Case SealType\n\t\tCase 0 : TargetBMP = \"T_XiaoWei.bmp\"\t'校尉\n\t\tCase 1 : TargetBMP = \"T_DuDu.bmp\"\t\t'都督\n\t\tCase 2 : TargetBMP = \"T_ZhongLang.bmp\"\t'中郎將\n\tEnd Select\n\t\n\t'選定兌換種類\n\tchk_flg = 0\n\tWhile chk_flg = 0\n\t\tret_dm = Funcdm.FindPicE(190, 84, 525, 327, TargetBMP, \"000000\", 0.9, 0) : Delay 100\n\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 And Fydm > 0 Then \n\t\t\tFxdm = Fxdm + 100 : Fydm = Fydm + 10\n\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\tCall TDdmleft() : Delay 200\n\t\t\tCall TDdmleft() : Delay 200\n\t\t\tchk_flg = 1\n\t\tEnd If\n\tWend\n\t\n\t'填寫數量(兌換印信介面)\n\tFuncdm.MoveTo 702, 398 : Delay 100\n\tCall TDdmleft() : Delay 200\n\tCall TDInputQty(CStr(SealQty))\n\t'兌換\n\tFuncdm.MoveTo 655, 430 : Delay 100\n\tCall TDdmleft() : Delay 300\n\t'確定兌換 \n\tFuncdm.MoveTo 435, 345 : Delay 100\n\tCall TDdmleft() : Delay 300\n\t\n\tCall TDdmkey(27) : Delay 300 \n\tTracePrint \"【TDTipsChange】印信兌換錦囊完成！\"\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/22 09:57:10"
+  },
+  {
+    "id": "fn_1796803736584",
+    "name": "TDThrowTrash(SealType)",
+    "version": "v1.0",
+    "tags": [
+      "交易系統",
+      "抽印信"
+    ],
+    "desc": "丟垃圾",
+    "params": [
+      {
+        "key": "SealType",
+        "val": "傳入印信種類"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "ThrowItem",
+        "val": "多圖字串, 垃圾集合"
+      }
+    ],
+    "code": "/*********************************************************************\n丟垃圾程序\n*********************************************************************/\nSub TDThrowTrash(SealType)\nDim chk_cnt, chk_flg, ThrowItem\nDim ret_dm, pos, Fxdm, Fydm\n\tSelect Case SealType\n\t\tCase 1 : ThrowItem = \"DT01.bmp|DT02.bmp\"\t'都督\n\t\tCase 2 : ThrowItem = \"ZT01.bmp|ZT02.bmp|ZT03.bmp|ZT04.bmp\"\t'中郎\n\tEnd Select\n\n\tchk_flg = 0\n\tchk_cnt = 4\t' 4次\n\tDo While chk_cnt > 0\n\t\tCall TDdmkeycomb(18, 66) : Delay 500\n\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\tret_dm = Funcdm.FindPicE(480, 220, 590, 280, \"ALT_E.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse \n\t\t\tCall TDdmkey(27) : Delay 500\n\t\tEnd If\n\t\tchk_cnt = chk_cnt - 1\n\tLoop\n\n\tDo While chk_flg = 1\n\t\tret_dm = Funcdm.FindPicE(646, 81, 779, 346, ThrowItem, \"000000\", 0.9, 0) : Delay 100\n\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 and Fydm > 0 Then \n\t\t\tDelay 150 \n\t\t\tFxdm = Fxdm + 15 : Fydm = Fydm + 15\n\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 50\n\t\t\tCall TDdmleft() : Delay 50\n\t\t\tFuncdm.MoveTo 400, 400 : Delay 50\n\t\t\tCall TDdmleft() : Delay 50\n\t\t\tCall TDdmkey(13) : Delay 80\n\t\tElse \n\t\t\tExit Do\n\t\tEnd If\n\t\tDelay 100\n\tLoop\n\tTracePrint \"【TDThrowTras】垃圾丟完了\"\n\tCall TDdmkey(27) : Delay 300 \nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/24 17:17:35"
+  },
+  {
+    "id": "fn_1796795565804",
+    "name": "TDGotoRacon()",
+    "version": "v1.0",
+    "tags": [
+      "跑定位",
+      "抽印信"
+    ],
+    "desc": "找到小狸子並開啟【買賣】介面",
+    "params": [],
+    "returns": [],
+    "vars": [
+      {
+        "key": "HunterLocate",
+        "val": "賞金獵人八面圖"
+      },
+      {
+        "key": "xy_step",
+        "val": "目前 X,Y 的 Step 都是30點"
+      }
+    ],
+    "code": "/*********************************************************************\n找到小狸子\n*********************************************************************/\nSub TDGotoRacon()\nDim j, k, x1, y1, x2, y2, xy_step\nDim chk_flg, racon_flg\nDim ret_dm, pos, Fxdm, Fydm\n\t\n\tx1 = 200 : y1 = 40\t\t'如果有輸入, 就取消這行\n\tx2 = x1 + 180 : y2 = y1 + 240\n\txy_step = 30\n\n\tchk_flg = 0\n\tWhile chk_flg = 0\n\t\tracon_flg = 0\n\t\tFor j = x1 To x2 Step xy_step\n\t\t\tFor k = y1 To y2 Step xy_step\n\t\t\t\tFuncdm.MoveTo j, k : Delay 100\n\t\t\t\tret_dm = Funcdm.FindStrE(j - 100, k - 100, j + 100, k + 50, \"Racon\", \"FFFFFF-000000\", 0.9) : Delay 100\n\t\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\t\t\tFxdm = Fxdm + 7 : Fydm = Fydm + 30\n\t\t\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 3000\n\t\t\t\t\tracon_flg = 1\n\t\t\t\t\tExit For \n\t\t\t\tEnd If\n\t\t\tNext\n\t\t\tIf racon_flg = 1 Then \n\t\t\t\tExit For\n\t\t\tEnd If\n\t\tNext\n\t\t\n\t\tIf racon_flg = 1 Then \n\t\t\tFuncdm.MoveTo 150, 290 : Delay 200\n\t\t\tret_dm = Funcdm.FindPicE(25, 115, 85, 160, \"racon.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 and Fydm > 0 Then \n\t\t\t\tchk_flg = 1 \n\t\t\t\tCall TDdmright() : Delay 100\n\t\t\t\tCall TDdmright() : Delay 100\n\t\t\t\tCall TDdmright() : Delay 500\n\t\t\tElse\n\t\t\t\tTracePrint \"【TDGotoRacon】有找到名字但沒開出對話框，原地重新掃描...\"\n\t\t\tEnd If\n\t\tEnd If\n\tWend\n\t'下面一定是看到小狸子頭像才會接著跑\n\tchk_flg = 0\n\tWhile chk_flg = 0\n\t\tFuncdm.MoveTo 150, 290 : Delay 100\n\t\tret_dm = Funcdm.FindPicE(91, 154, 280, 205, \"RaconShop.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 And Fydm > 0 Then \n\t\t\tFxdm = Fxdm + 100 : Fydm = Fydm + 10\n\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\tCall TDdmleft() : Delay 200\n\t\t\tCall TDdmright() : Delay 500\n\t\t\tCall TDdmright() : Delay 500\n\t\tEnd If\n\t\t'如果lag 沒進買賣頁面, 會點277,242 兩次, \n\t\tret_dm = Funcdm.FindPicE(245, 208, 305, 268, \"sell.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 And Fydm > 0 Then \n\t\t\tchk_flg = 1\n\t\t\tTracePrint \"【TDGotoRacon】已成功開啟小狸子畫面！\"\n\t\tElse\n\t\t\tFuncdm.MoveTo 277, 242 : Delay 100\n\t\t\tCall TDdmleft() : Delay 100\n\t\t\tCall TDdmleft() : Delay 300\n\t\tEnd If\n\tWend\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/22 09:23:36"
+  },
+  {
+    "id": "fn_1796720572000",
+    "name": "TDGotoHunter(ChangeType)",
+    "version": "v1.0",
+    "tags": [
+      "跑定位",
+      "抽印信"
+    ],
+    "desc": "找到賞金獵人並開啟【特殊交易】兌換介面",
+    "params": [
+      {
+        "key": "ChangeType",
+        "val": "傳入字串bmp, 零星兌換或是特殊交易"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "HunterLocate",
+        "val": "賞金獵人八面圖"
+      },
+      {
+        "key": "xy_step",
+        "val": "目前 X,Y 的 Step 都是30點"
+      }
+    ],
+    "code": "/*********************************************************************\n找到獵人\n*********************************************************************/\nSub TDGotoHunter(ChangeType)\nDim j, k, x1, y1, x2, y2, xy_step\nDim chk_flg, hunter_flg\nDim HunterLocate\nDim ret_dm, pos, Fxdm, Fydm\n\n\tHunterLocate = \"FA1.bmp|FA2.bmp|FA3.bmp|FA4.bmp|FA5.bmp|FA6.bmp|FA7.bmp|FA8.bmp\"\n\n\tx1 = 90 : y1 = 110\t\t'如果要正經使用參數傳遞就不需要這一行\n\tx2 = x1 + 270 : y2 = y1 + 270\n\txy_step = 30\n\t\n\tchk_flg = 0\n\tWhile chk_flg = 0\n\t\thunter_flg = 0\n\t\tFor j = 0 To 5\t'大地圖找五次Hunter八面圖\n\t\t\tret_dm = Funcdm.FindPicE(10, 10, 460, 430, HunterLocate, \"000000\", 0.9, 0) : Delay 100\n\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 3000\t\t\t'找到了點一下跑過去等三秒\n\t\t\t\thunter_flg = 1\n\t\t\t\tExit For\n\t\t\tEnd If\n\t\tNext\n\t\t\n\t\t'沒找到,大地圖指標搜尋\n\t\tIf hunter_flg = 0 Then \n\t\t\tFor j = x1 To x2 Step xy_step\n\t\t\t\tFor k = y1 To y2 Step xy_step\n\t\t\t\t\tFuncdm.MoveTo j, k : Delay 100\n\t\t\t\t\tret_dm = Funcdm.FindStrE(j - 100, k - 100, j + 100, k + 50, \"Hunter\", \"FFFFFF-000000\", 0.9) : Delay 100\n\t\t\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\t\t\t\tFxdm = Fxdm + 20 : Fydm = Fydm + 30\n\t\t\t\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\t\t\t\tCall TDdmleft() : Delay 3000\t'找到了點一下跑過去等三秒\n\t\t\t\t\t\thunter_flg = 1\n\t\t\t\t\t\tExit For \n\t\t\t\t\tEnd If\n\t\t\t\tNext\n\t\t\t\tIf hunter_flg = 1 Then \n\t\t\t\t\tExit For\n\t\t\t\tEnd If\n\t\t\tNext\n\t\tEnd If\n\t\t\n\t\t'判斷是否開出對話框, 是的話跳出迴圈\n\t\tIf hunter_flg = 1 Then \n\t\t\t'移動到對話框空白處, 避免檔到對話\n\t\t\tFuncdm.MoveTo 150, 290 : Delay 200\n\t\t\tret_dm = Funcdm.FindPicE(25, 115, 85, 160, \"hunter.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\t\tchk_flg = 1 \n\t\t\t\tCall TDdmright() : Delay 100\n\t\t\t\tCall TDdmright() : Delay 100\n\t\t\t\tCall TDdmright() : Delay 200\n\t\t\tElse\n\t\t\t\tTracePrint \"【TDGotoHunter】有找到名字但沒開出對話框，原地重新掃描...\"\n\t\t\tEnd If\n\t\tEnd If\n\tWend\n\t\n\tchk_flg = 0\n\tWhile chk_flg = 0\n\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\tret_dm = Funcdm.FindPicE(91, 154, 280, 205, ChangeType, \"000000\", 0.9, 0) : Delay 100\n\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\tFxdm = Fxdm + 100 : Fydm = Fydm + 10\n\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\tCall TDdmleft() : Delay 100\n\t\t\tCall TDdmright() : Delay 200\n\t\t\tCall TDdmright() : Delay 300\n\t\t\t'檢查是不是已經翻到【換吧】頁面\n\t\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\t\tret_dm = Funcdm.FindPicE(91, 194, 155, 208, \"GoChange.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\t\tchk_flg = 1\n\t\t\tEnd If\n\t\tElse \n\t\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\t\tret_dm = Funcdm.FindPicE(92, 209, 220, 223, \"NextPage.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\t\tFxdm = Fxdm + 100 : Fydm = Fydm + 10\n\t\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 100\t\n\t\t\t\tCall TDdmright() : Delay 200\n\t\t\t\tCall TDdmright() : Delay 300\t\t\t\t\n\t\t\tEnd If\n\t\tEnd If\n\t\tCall TDdmright() : Delay 200\t\t\n\t\tDelay 100\n\tWend\n\n\tchk_flg = 0\n\tWhile chk_flg = 0\n\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\tret_dm = Funcdm.FindPicE(91, 194, 155, 208, \"GoChange.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\tFxdm = Fxdm + 100 : Fydm = Fydm + 10\n\t\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\t\tCall TDdmleft() : Delay 300\n\t\t\tCall TDdmright() : Delay 200\n\t\t\tCall TDdmright() : Delay 300\n\t\t\t\n\t\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\t\tret_dm = Funcdm.FindPicE(370, 330, 425, 355, \"CheckChange.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\t\tchk_flg = 1\n\t\t\t\tTracePrint \"【TDGotoHunter】已成功開啟石牌兌換畫面！\"\n\t\t\tElse\n\t\t\t\tTracePrint \"【TDGotoHunter】最後未成功開啟兌換畫面。\"\n\t\t\tEnd If\n\t\tEnd If\n\tWend\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/23 16:45:54"
+  },
+  {
+    "id": "fn_1796531403966",
+    "name": "GuaMonster()",
+    "version": "v1.1",
+    "tags": [
+      "掛機相關"
+    ],
+    "desc": "掛機寵物設定",
+    "params": [],
+    "returns": [],
+    "vars": [
+      {
+        "key": "BlankStr",
+        "val": "F1 ~ F4 四張空白圖, 定位頁面用"
+      }
+    ],
+    "code": "'********************** 注意事項 **********************\n' 寵物一定要放在F1, 並且使用裝備欄位一定要有一個空白\n'******************************************************\nSub GuaMonster()\nDim chk_flg, chk_cnt, BlankStr\n\n\tBlankStr = \"F11.bmp|F12.bmp|F13.bmp|F14.bmp\"\t'F1 ~ F4 Space\n\n\t'找出 F1-F4 寵物物品欄位 並選定頁面\n\tchk_flg = 0\n\tchk_cnt = 0\n\tDo While chk_cnt < 2\n\t\tFuncdm.MoveTo 40, 540 : Delay 150\n\t\tdm_ret = Funcdm.FindPic(609, 540, 716, 566, BlankStr, \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse\n\t\t\t' 僅在第一次沒找到時執行翻頁，避免最後一次翻完空轉\n\t\t\tIf chk_cnt = 0 Then\n\t\t\t\tFuncdm.MoveTo 620, 550 : Delay 200\n\t\t\t\tFuncdm.WheelDown : Delay 350\n\t\t\tEnd If\n\t\tEnd If\n\t\tchk_cnt = chk_cnt + 1\n\tLoop\n\t\n\t'確定寵物開啟\n\tIf chk_flg = 1 Then \n\t\tchk_cnt = 4\n\t\tFuncdm.MoveTo 40, 540 : Delay 150\n\t\tCall TDdmkey(112) : Delay 200\t'先關閉\t\n\t\tDo While chk_cnt > 0\n\t\t\tdm_ret = Funcdm.FindPic(609, 540, 635, 566, \"Monster.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tchk_flg = 2\n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tCall TDdmkey(112) : Delay 200\t'再打開\t\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\tEnd If\n\t\n\t'寵物主動(或援護)\n\tIf chk_flg = 2 Then \n\t\tCall TDdmkeycomb(18, 88) : Delay 500\t\t'ALT-X\n\t\tchk_cnt = 12\n\t\tDo While chk_cnt > 0\n\t\t\tFuncdm.MoveTo 40, 540 : Delay 200\n\t\t\tdm_ret = Funcdm.FindPic(532, 80, 551, 112, \"Mon2.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tchk_flg = 3\n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tFuncdm.MoveTo 540, 100 : Delay 200\n\t\t\t\tCall TDdmleft() : Delay 500\t\t\t\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\tEnd If\n\t\n\tSelect Case chk_flg\n\t\tCase 0 : TracePrint \"【GuaMonster】F1 ~ F4 欄位請留一個空白\"\n\t\tCase 1 : TracePrint \"【GuaMonster】寵物打不開 \"\n\t\tCase 2 : TracePrint \"【GuaMonster】無法設置援護/主動\"\n\tEnd Select\nEnd Sub\n",
+    "mermaid": "",
+    "updatedAt": "2026/12/9 13:56:07"
+  },
+  {
+    "id": "fn_1796357014385",
+    "name": "TDMissionEat(EatItem)",
+    "version": "v1.0",
+    "tags": [
+      "掛機相關",
+      "抽印信"
+    ],
+    "desc": "吃包",
+    "params": [
+      {
+        "key": "EatItem",
+        "val": "字串, 開啟的錦囊圖片"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "BlankStr",
+        "val": "F1 ~ F4 四張空白圖, 定位頁面用"
+      },
+      {
+        "key": "EatQty",
+        "val": "吃包的最大次數"
+      }
+    ],
+    "code": "'********************** 注意事項 **********************\n' 使用物品欄位一定要有一個空白, 不可放物品\n'******************************************************\nSub TDMissionEat(EatItem)\nDim chk_flg, chk_cnt, BlankStr, EatQty\nDim ret_dm, pos, Fxdm, Fydm\n\n\tBlankStr = \"F01.bmp|F02.bmp|F03.bmp|F04.bmp\"\t'F1 ~ F4 Space\n\tEatQty = 120\n\n\t'找出 F1-F4 消耗物品欄位 並選定頁面\n\tchk_flg = 0\n\tchk_cnt = 0\n\tDo While chk_cnt < 2\n\t\tFuncdm.MoveTo 40, 540 : Delay 150\n\t\tret_dm = Funcdm.FindPicE(609, 540, 716, 566, BlankStr, \"000000\", 0.9, 0) : Delay 100\n\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 and Fydm > 0 Then \n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse\n\t\t\t' 僅在第一次沒找到時執行翻頁，避免最後一次翻完空轉\n\t\t\tIf chk_cnt = 0 Then\n\t\t\t\tFuncdm.MoveTo 620, 550 : Delay 200\n\t\t\t\tFuncdm.WheelDown : Delay 350\n\t\t\tEnd If\n\t\tEnd If\n\t\tchk_cnt = chk_cnt + 1\n\tLoop\n\n\t'把消耗品放上F1 上面 一定要放 F1\n\tIf chk_flg = 1 Then \n\t\tFuncdm.MoveTo 620, 550 : Delay 100\t'F1 Center\n\t\tCall TDdmleft() : Delay 400\n\t\tchk_cnt = 0\n\t\tDo While chk_cnt < 3\n\t\t\tret_dm = Funcdm.FindPicE(447, 428, 591, 539, EatItem, \"000000\", 0.9, 0) : Delay 100\n\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 and Fydm > 0 Then \n\t\t\t\tFuncdm.MoveTo Fxdm + 10, Fydm + 10 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 400\n\t\t\t\tchk_flg = 2\n\t\t\t\tExit Do\n\t\t\tElse\n\t\t\t\tFuncdm.MoveTo 470, 450 : Delay 100 'F1點吃出來的物品欄位\n\t\t\t\tFuncdm.WheelDown : Delay 100\t\t'1次\n\t\t\t\tFuncdm.WheelDown : Delay 100\t\t'2次\n\t\t\t\tFuncdm.WheelDown : Delay 100\t\t'3次\n\t\t\t\tFuncdm.MoveTo 400, 450 : Delay 100 '空白處\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt + 1\n\t\tLoop\n\tEnd If\n\t\n\t'Call TDdmright() : Delay 300\n\t'開始吃包\n\tIf chk_flg = 2 Then \n\t\tDo While EatQty > 0\n\t\t\tCall TDdmkey(112) : Delay 200 \n\t\t\tIf EatQty Mod 5 = 0 Then \n\t\t\t\tret_dm = Funcdm.FindPicE(609, 540, 635, 566, \"F01.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\tIf Fxdm > 0 and Fydm > 0 Then \n\t\t\t\t\tExit Do\n\t\t\t\tEnd If\n\t\t\tEnd If\n\t\t\tEatQty = EatQty - 1\n\t\tLoop\n\tEnd If\n\n\tSelect Case chk_flg\n\t\tCase 0 : TracePrint \"【TDMissionEat】F1 ~ F4 消耗品欄位請留一個空白\"\n\t\tCase 1 : TracePrint \"【TDMissionEat】包包放不上 F1 \"\n\t\tCase 2 : TracePrint \"【TDMissionEat】F1 超時 120次\"\n\tEnd Select\nEnd Sub\n",
+    "mermaid": "",
+    "updatedAt": "2026/12/18 09:30:16"
+  },
+  {
+    "id": "fn_1796276264325",
+    "name": "NewGua 主程式",
+    "version": "v4.2",
+    "tags": [
+      "掛機相關",
+      "主程式"
+    ],
+    "desc": "單線多號輪撥掛機主程式第四版\n' v4.1 新增上一次不正常登入冷卻\n' v4.2 新增寵物掛機設定, 掛機時間與掛機設定/啟動調整",
+    "params": [],
+    "returns": [],
+    "vars": [
+      {
+        "key": "Funcdm / Hwnd",
+        "val": "輪流把各帳號大漠物件以及 Handler 交到這兩個控制權仗"
+      },
+      {
+        "key": "dmexcep",
+        "val": "處理例外處理的大漠物件"
+      },
+      {
+        "key": "DmArr / HwndArr",
+        "val": "存放每個帳號的 大漠/Handler 物件的陣列"
+      },
+      {
+        "key": "dm_ret /xdm / ydm",
+        "val": "單線全域共用於抓圖/抓字/大漠回傳操作"
+      },
+      {
+        "key": "USERs",
+        "val": "提供陣列使用的使用者編號 0 = 第一個成員"
+      },
+      {
+        "key": "OPEN",
+        "val": "是否開窗, 神州要放在快捷列第一個以符合使用 Windows -1"
+      },
+      {
+        "key": "TimeLimit",
+        "val": "提供檢查剩餘時間"
+      },
+      {
+        "key": "MoneyLimit",
+        "val": "提供檢查包包剩餘金錢"
+      },
+      {
+        "key": "BindType",
+        "val": "綁定的模式 gdi, gdi2, dx2, normal, dx not support"
+      },
+      {
+        "key": "PhotoPath",
+        "val": "設定大漠存取目錄"
+      },
+      {
+        "key": "DictFile",
+        "val": "讀取 dm_soft.txt 路徑"
+      },
+      {
+        "key": "UserFile",
+        "val": "讀取 user.txt 路徑"
+      },
+      {
+        "key": "HourArr",
+        "val": "設定每個帳號是否要做掛機延長時間"
+      },
+      {
+        "key": "AreaFireArr",
+        "val": "設定每個帳號是否要放大招"
+      },
+      {
+        "key": "BankGotoArr",
+        "val": "設定是否回錢莊取錢 (新登入者是否要原地掛機)"
+      },
+      {
+        "key": "AccArr / PasArr /PassArr",
+        "val": "存放帳號與密碼"
+      },
+      {
+        "key": "Proc / CurrenUser",
+        "val": "主程序控制流程"
+      },
+      {
+        "key": "func_ret",
+        "val": "主程序呼叫 Function 時接收回傳值存放處"
+      },
+      {
+        "key": "TimeFirst / TimeInterval",
+        "val": "時間戳記"
+      },
+      {
+        "key": "ColdUntilArr",
+        "val": "發生上一次不正常登入, 該帳號紀錄當前時間 +5 分鐘"
+      }
+    ],
+    "code": "'********************** 注意事項 **********************\n' v4.1 新增上一次不正常登入冷卻\n' v4.2 新增寵物掛機設定, 掛機時間與掛機設定/啟動調整\n' Last modify @ 2026.12/12\n'******************************************************\nDeclare Function GetTickCount Lib \"kernel32\" Alias \"GetTickCount\" () As Long\nDim Funcdm, dmexcep, Hwnd\t'Object\nDim HwndArr, DmArr\t\t\t'Array\nDim xdm, ydm, USERs, i\t\t'Integer\n\n' Basic Setup ****************************************************************\nDim OPEN, TimeLimit, MoneyLimit, BindType, PhotoPath, DictFile, UserFile\n\tOPEN = 0\n\tIf OPEN = 0 Then \n\t\tHwndArr = Array(134034,199568,265098,461726,460110,265136)\n\tEnd If\n\tTimeLimit = 26\n\tMoneyLimit = 23\n\tBindType = \"dx2\" 'gdi, gdi2, dx2, normal, dx not support\n\tPhotoPath = \"d:\\gua\\GUAV4\"\n\tDictFile = \"d:\\gua\\GUAV4\\dm_soft.txt\"\n\tUserFile = \"d:\\gua\\GUAV4\\user.txt\"\n\n' Operation Setup ************************************************************\nDim HourArr, AreaFireArr, GotoBankArr, MonsterArr\n'****************** 1  2  3  4  5  6  7  8  9  10 11 12 **********************\n\tHourArr = Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)\t'自動延遲符\nAreaFireArr = Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)\t'自身範圍大招\nGotoBankArr = Array(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)\t'自動回城運補\n MonsterArr = Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)'自動回城運補 \n'****************** 1  2  3  4  5  6  7  8  9  10 11 12 **********************\n\n' INIT 0: Read User Data *****************************************************\nDim Text, TextArray\nDim UserArray, AccArr(11), PasArr(11), PassArr(11)\n\tText = Plugin.File.ReadFileEx(UserFile)\n\tTextArray = Split(Text, \"|\")\n\tUSERs = UBound(TextArray) - 1\t'Ubound return Q'ty, but Array(index start at 0)\n\tFor i = 0 To USERs\n\t\tIf Len(TextArray(i)) > 6 Then \n\t\t\tUserArray = Split(TextArray(i), vbTab)\t'Chr(9)\n\t\t\tAccArr(i) = UserArray(0)\n\t\t\tPasArr(i) = UserArray(1)\n\t\t\tPassArr(i) = UserArray(2)\n\t\t\t'TracePrint \"【Main】 \" & UserArray(0) & \" Loading...\"\n\t\tEnd If\n\tNext\n\tTracePrint \"【Main】INIT 0 PASS!! Player = \" & i\n\tDelay 500\n\n' INIT 1: Open New Window ****************************************************\n\tIf OPEN = 1 Then \n\t\tHwndArr = Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)\t'Initial Handler Array\n\t\tTracePrint \"【Main】INIT 1 Start open window.\"\n\t\tFor i = 0 To USERs\n\t\t\tCall AccOpenWindow()\t'開窗\n\t\t\tHwnd = Plugin.Window.MousePoint()\n\t\t\tDelay 500\n\t\t\tHwndArr(i) = Hwnd\n\t\t\tDelay 200\n\t\tNext\n\t\tDelay 500\n\t\tTracePrint \"【Main】INIT 1 PASS!! Open Window & Get Hwnd Pass!\"\n\tElse\n\t\tTracePrint \"【Main】INIT 1 SKIP!! No need openwindow!\"\n\tEnd If\n\t\n' INIT 2: Register Funcdm & Bind Window **************************************\nDim Proc, dm_ret, func_ret, CurrenUser, TimeFirst, TimeInterval\n\tDmArr = Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)\n\tPlugin.RegDll.Reg (Plugin.sys.GetDir(0) + \"\\plugin\\dm\\dm.dll\") : Delay 300\n\t'創建物建給例外處理的窗\n\tSet dmexcep = CreateObject(\"dm.dmsoft\") : Delay 300\n\t'創建物件給每個使用帳號並且綁定\n\tFor i = 0 To USERs\n\t\tSet DmArr(i) = CreateObject(\"dm.dmsoft\")\n\t\tSet Funcdm = DmArr(i)\n\t\tHwnd = HwndArr(i)\n\t\t'判斷窗口是否存在, 確認存在才綁定\n\t\t'如果不小心關閉視窗了, 重新啟動會跳過這段\n\t\tfunc_ret = Funcdm.GetWindowState(Hwnd, 0)\n\t\tIf func_ret = 1 Then \n\t\t\t'綁定\n\t\t\tdm_ret = Funcdm.BindWindow(Hwnd, BindType, \"windows\", \"windows\", 0) : Delay 500\n\t\t\tdm_ret = Funcdm.SetPath(PhotoPath) : Delay 200\n\t\t\tdm_ret = Funcdm.SetDict(0, DictFile) : Delay 200\n\t\t\t\n\t\t\t'激活\n\t\t\tdm_ret = Funcdm.SetWindowState(Hwnd, 1) : Delay 1000\t\t'Active\n\t\t\t'設定視窗到 800 * 600\n\t\t\tdm_ret = Funcdm.SetWindowSize(Hwnd, 816, 639) : Delay 1000\t'dell i6\n\t\t\t'dm_ret = Funcdm.SetWindowSize(Hwnd, 818, 645) : Delay 1200\t'acer\n\t\t\t'移動視窗到左上角\n\t\t\tFuncdm.MoveWindow Hwnd, i * 10, i * 10 : Delay 1000'Move\n\t\t\t\n\t\t\t'Continue 繼續掛機專屬\n\t\t\tIf OPEN = 0 Then \n\t\t\t\tDim cdc, cno\n\t\t\t\tcdc = 0 : cno = 0\n\t\t\t\tcdc = CheckDisConnect()\n\t\t\t\tcno = CheckNewOpen()\n\t\t\t\tIf cdc = 0 AND cno = 0 Then \n\t\t\t\t\tIf MonsterArr(i) = 1 Then \t\t'是否開寵\n\t\t\t\t\t\tCall GuaMonster()\n\t\t\t\t\tEnd If\n\t\t\t\t\tIf HourArr(i) = 1 Then \t\t\t'是否續延遲符\n\t\t\t\t\t\tCall TimerCheck(59)\t\t\n\t\t\t\t\tEnd If\n\t\t\t\t\tCall GuaStart(1)'檢查各頁指標\n\t\t\t\tElse \n\t\t\t\t\tTracePrint \"【Main】斷線或者在登入畫面, 不做檢查\"\n\t\t\t\tEnd If\n\t\t\tEnd If\n\t\tEnd If\n\t\tDelay 500\n\tNext\n\tTracePrint \"【Main】INIT 2 PASS!! Bind Window OK\"\n\n' Main Area ******************************************************************\n'Proc = 0 : Normal\n'Proc = 1 : Reserve(本來是預留給需要重新開窗的)\n'Proc = 2 : 需要重新登入\n'Proc = 3 : 需要重新掛機\n'Proc = 4 : 要把帳號設定 flag, 繼續輪撥但是不登入此號, 直到5分鐘後再登入\nDim ColdUntilArr(11)\n\n\tFor i = 0 To 11\n\t\tColdUntilArr(i) = 0\n\tNext\n\n\tCurrenUser = 0\n\tSet Funcdm = Nothing\n\t\n\tDo While True\n\t\tTimeFirst = GetTickCount()\n\t\tTracePrint \"【Main】 User= \" & AccArr(CurrenUser)\n\t\tDelay 1000\n\t\t\n\t\tProc = 0\n\t\tSet Funcdm = DmArr(CurrenUser)\t\t\t\t'取出當前輪撥的 Funcdm 坑位\n\t\tHwnd = HwndArr(CurrenUser)\t\t\t\t\t'取出當前輪撥的 Hwnd\n\t\t\n\t\t'***************************************************************\n\t\t'關閉異常視窗並檢查視窗是否存在\n\t\t'***************************************************************\n\t\tCall AccException()\n\t\tfunc_ret = Funcdm.GetWindowState(Hwnd, 0)\t'偵測窗在不在\n\t\tIf func_ret = 0 Then \t\t\t\t\t\t'窗不在了\n\t\t\tCall AccOpenWindow()\t\t\t\t\t'開新窗\n\t\t\tHwnd = Plugin.Window.MousePoint()\t\t'取得新窗的 Hwnd\n\t\t\tHwndArr(CurrenUser) = Hwnd\t\t\t\t'回填 HwndArr\n\t\t\tdm_ret = Funcdm.BindWindow(Hwnd, BindType, \"windows\", \"windows\", 0)\n\t\t\tIf dm_ret = 1 Then \n\t\t\t\tCall Funcdm.SetPath(PhotoPath)\n\t\t\t\tCall Funcdm.SetDict(0, DictFile)\n\t\t\t\tFuncdm.MoveWindow Hwnd, 10, 100 : Delay 500\n\t\t\t\tTracePrint \"【Main】\" & AccArr(CurrenUser) & \" 重新啟動成功!\"\n\t\t\t\tdm_ret = Funcdm.SetWindowState(Hwnd, 1) : Delay 1000\t'Active\n\t\t\tEnd If\n\t\t\tProc = 2 : Delay 500\t\t\t\t\t'新開窗後需重新登入\n\t\tEnd If\n\t\t\n\t\t'激活\n\t\tdm_ret = Funcdm.SetWindowState(Hwnd, 1)\n\t\tDelay 500\n\t\t\n\t\t'***************************************************************\n\t\t'僅在尚未決定特殊狀態時，依序檢查登入畫面、斷線、死亡\n\t\t'***************************************************************\n\t\t'檢查是否在遊戲內(被沖斷線跳出用)\n\t\tIf Proc = 0 Then \n\t\t\tfunc_ret = CheckInGame()\n\t\t\tIf func_ret = 0 Then \n\t\t\t\tProc = 2\n\t\t\t\tTracePrint \"【Main】 \" & AccArr(CurrenUser) & \" Not in game, Next Proc = 2\" \n\t\t\tEnd If\n\t\tEnd If\n\t\t\n\t\t'檢查是否在登入畫面\n\t\tIf Proc = 0 Then \n\t\t\tfunc_ret = CheckNewOpen()\n\t\t\tIf func_ret = 1 Then \n\t\t\t\tProc = 2\n\t\t\t\tTracePrint \"【Main】 \" & AccArr(CurrenUser) & \" In Login Screen, Next Proc = 2\"\n\t\t\tEnd If\n\t\tEnd If\n\t\t\n\t\t'檢查是否斷線\n\t\tIf Proc = 0 Then \n\t\t\tfunc_ret = CheckDisConnect()\n\t\t\tIf func_ret = 1 Then \n\t\t\t\tProc = 2\n\t\t\t\tTracePrint \"【Main】 \" & AccArr(CurrenUser) & \" Disconnect, Next Proc = 2\"\n\t\t\tEnd If\n\t\tEnd If\n\t\t\n\t\t'檢查人物是否死亡,若死亡回城內\n\t\tIf Proc = 0 Then \n\t\t\tfunc_ret = CheckDead()\n\t\t\tIf func_ret = 1 Then \n\t\t\t\tProc = 3\n\t\t\t\tTracePrint \"【Main】 \" & AccArr(CurrenUser) & \" Dead, Next Proc = 3\"\n\t\t\tEnd If\n\t\tEnd If\n\t\t\n\t\t'***************************************************************\n\t\t'狀態處理 2：登入帳號到遊戲內\n\t\t'***************************************************************\n\t\tIf Proc = 2 Then \n\t\t\tIf GetTickCount() < ColdUntilArr(CurrenUser) Then \n\t\t\t\tTracePrint \"【Main】 \" & AccArr(CurrenUser) & \" 冷卻中\"\n\t\t\t\tProc = 1\t\t\t\t\t\t\t\t'Exit this loop\n\t\t\tElse \n\t\t\t\tColdUntilArr(CurrenUser) = 0\n\t\t\t\tdm_ret = AccLogin(Hwnd, AccArr(CurrenUser), PasArr(CurrenUser), PassArr(CurrenUser))\n\t\t\t\tSelect Case dm_ret\n\t\t\t\t\tCase 1\n\t\t\t\t\t\tProc = 3\t\t\t\t\t\t'遊戲內去掛機\n\t\t\t\t\tCase 2\n\t\t\t\t\t\tProc = 4\t\t\t\t\t\t'上一次不正常登入\n\t\t\t\tEnd Select\n\t\t\tEnd If\n\t\tEnd If\n\t\t\n\t\t'***************************************************************\n\t\t'狀態處理 3：設定掛機並且（視設定飛回掛機地點）開始掛機\n\t\t'***************************************************************\n\t\tIf Proc = 3 Then \n\t\t\tCall TimerCheck(59)\t\t\t\t\t\t'重新輸入掛機驗證碼\n\t\t\tCall GuaSetup()\t\t\t\t\t\t\t'設定掛機\n\t\t\tIf MonsterArr(CurrenUser) = 1 Then\t\t'是否要設定寵物\n\t\t\t\tCall GuaMonster()\n\t\t\tEnd If\n\t\t\tIf GotoBankArr(CurrenUser) = 1 Then\t\t'是否要飛回掛機地點\n\t\t\t\tCall BackAttack()\n\t\t\tEnd If\n\t\t\tCall GuaStart(0)\t\t\t\t\t\t'開始掛機\n\t\t\tProc = 0\n\t\tEnd If\n\t\t\n\t\t'***************************************************************\n\t\t'狀態處理 4：上一次不正常登入（可視需求補充處理或略過）\n\t\t'***************************************************************\n\t\tIf Proc = 4 Then \n\t\t\tColdUntilArr(CurrenUser) = GetTickCount() + 180000\n\t\t\tTracePrint \"【Main】 \" & AccArr(CurrenUser) & \" 觸發冷卻3分鐘後再登入\"\n\t\tEnd If\n\t\t\n\t\t'***************************************************************\n\t\t'正常掛機狀態下，檢查掛機\n\t\t'***************************************************************\n\t\tIf Proc = 0 Then \n\t\t\t'先來一次大招保命\n\t\t\tIf AreaFireArr(CurrenUser) = 1 Then \n\t\t\t\tCall AreaFire(1)\n\t\t\tEnd If\n\t\t\t\n\t\t\t'檢查掛機時間並續用\n\t\t\tIf HourArr(CurrenUser) = 1 Then \n\t\t\t\tCall TimerCheck(TimeLimit)\t\t\n\t\t\tEnd If\n\t\t\t\n\t\t\t'檢查身上的金錢，就算 GotoBankArr 沒設定，該補錢還是要補\n\t\t\tfunc_ret = TDCheckMoney(0)\n\t\t\tTracePrint \"【Main】身上金錢 = \" & func_ret\n\t\t\tIf func_ret < MoneyLimit Then \n\t\t\t\tCall GuaStop()\n\t\t\t\tCall BackCastle()\n\t\t\t\tCall GotoBank()\n\t\t\t\tCall TimerCheck(59)\n\t\t\t\tCall GuaSetup()\n\t\t\t\tCall BackAttack()\n\t\t\t\tCall GuaStart(0)\n\t\t\tEnd If\n\t\t\t\n\t\t\t'補上一次大招保命\n\t\t\t'If AreaFireArr(CurrenUser) = 1 Then \n\t\t\t'\tCall AreaFire(1)\n\t\t\t'End If\n\t\tEnd If\n\t\tDelay 200\n\t\t\n\t\tTimeInterval = GetTickCount() - TimeFirst\n\t\tTracePrint \"【Main】 \" & AccArr(CurrenUser) & \" 使用時間 : \" & TimeInterval\n\t\tDelay 200\n\t\t\n\t\tCurrenUser = CurrenUser + 1\n\t\tIf CurrenUser > USERs Then \n\t\t\tCurrenUser = 0\n\t\tEnd If\n\t\tDelay 1000\n\tLoop\n\t\nEndScript\n",
+    "mermaid": "flowchart TD\n    A[\"開始主程式\"] --> B[\"INIT 0~2: 讀 user.txt、視窗初始化與大漠綁定\"]\n    B --> C[\"輪播起點: 取出 CurrenUser 對應 Funcdm 與 Hwnd，設 Proc = 0\"]\n    C --> D[\"呼叫 AccException 清理異常視窗\"]\n    D --> E{\"GetWindowState 視窗是否存在?\"}\n\n    E -->|否| F[\"呼叫 AccOpenWindow 開新窗、重綁大漠，設 Proc = 2\"]\n    E -->|是| G[\"SetWindowState 啟用視窗\"]\n    F --> G\n\n    G --> H{\"Proc = 0?\"}\n    H -->|否| I{\"Proc = 2?\"}\n\n    H -->|是| J{\"CheckInGame 是否在遊戲內?\"}\n    J -->|否| K[\"設 Proc = 2\"]\n    J -->|是| L{\"CheckNewOpen 登入畫面?\"}\n    L -->|是| K\n    L -->|否| M{\"CheckDisConnect 是否斷線?\"}\n    M -->|是| K\n    M -->|否| N{\"CheckDead 是否死亡?\"}\n    N -->|是| O[\"設 Proc = 3\"]\n    N -->|否| I\n\n    K --> I\n    O --> I\n\n    I -->|否| P{\"Proc = 3?\"}\n    I -->|是| Q{\"目前時間 < ColdUntilArr?\"}\n    Q -->|是| R[\"冷卻中，設 Proc = 1 跳過後續處理\"]\n    Q -->|否| S[\"清除冷卻時間並呼叫 AccLogin\"]\n    S -->|回傳 1| T[\"設 Proc = 3\"]\n    S -->|回傳 2| U[\"設 Proc = 4\"]\n    S -->|其他| P\n\n    R --> P\n    T --> P\n    U --> P\n\n    P -->|是| V[\"GuaSetup -> TimerCheck -> 視設定 BackAttack -> GuaStart，設 Proc = 0\"]\n    P -->|否| W{\"Proc = 4?\"}\n    V --> W\n\n    W -->|是| X[\"設定 ColdUntilArr = GetTickCount + 180000（3 分鐘）\"]\n    W -->|否| Y{\"Proc = 0?\"}\n    X --> Y\n\n    Y -->|是| Z[\"保命大招 -> 視設定 TimerCheck -> 查錢不足則回城補錢並重啟掛機\"]\n    Y -->|否| AA[\"計算耗時並印出、CurrenUser 輪替至下一位、Delay\"]\n    Z --> AA\n    AA --> C",
+    "updatedAt": "2026/12/24 14:55:02"
+  },
+  {
+    "id": "fn_1796222463399",
+    "name": "OnScriptExit()",
+    "version": "v1.1",
+    "tags": [
+      "基礎IO",
+      "掛機相關"
+    ],
+    "desc": "單線輪播結束解綁視窗",
+    "params": [
+      {
+        "key": "USERs",
+        "val": ""
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "MyHwnd",
+        "val": "寫入 Handle log 檔案"
+      }
+    ],
+    "code": "Sub OnScriptExit()\nDim MyHwnd, k\n\tMyHwnd = \"\"\n\tFor k = 0 To USERs\n\t\tdm_ret = DmArr(k).UnBindWindow()\n\t\tIf k < USERs Then \n\t\t\tMyHwnd = MyHwnd & HwndArr(k) & \",\"\n\t\tElse \n\t\t\tMyHwnd = MyHwnd & HwndArr(k)\n\t\tEnd If\n\tNext\n\tCall Plugin.File.WriteFileEx(\"D:\\Log.txt\", MyHwnd)\n\tcall Plugin.RegDll.UnReg (Plugin.sys.GetDir(0) + \"\\plugin\\dm\\dm.dll\")\n\tMessageBox \"腳本已經停止！\"\nEnd Sub\n",
+    "mermaid": "graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]",
+    "updatedAt": "2026/12/18 12:11:28"
+  },
+  {
+    "id": "fn_1796213446913",
+    "name": "*AccLogin(Handle, Account, Pass1, Pass2)",
+    "version": "v1.1",
+    "tags": [
+      "視窗與帳號相關",
+      "掛機相關"
+    ],
+    "desc": "登入帳號, 含跑條結束直接進入到遊戲",
+    "params": [
+      {
+        "key": "Handle",
+        "val": "全域, 所屬窗口的 Handler"
+      },
+      {
+        "key": "Account",
+        "val": "全域, 帳號"
+      },
+      {
+        "key": "Pass1",
+        "val": "全域, 密碼"
+      },
+      {
+        "key": "Pass2",
+        "val": "全域, 2nd密碼"
+      }
+    ],
+    "returns": [
+      {
+        "key": "AccLogin",
+        "val": "1: 正常登入, 2: 上一次不正常登入"
+      }
+    ],
+    "vars": [],
+    "code": "Function AccLogin(Handle, Account, Pass1, Pass2)\n\tDim chk_flg, chk_cnt, k, x1, y1\n\tAccLogin = 0\n\n\t' 先來個 Enter 消除 PopWindow，若沒有 PopWindow 也沒事\n\tCall TDdmkey(13) : Delay 2000\n\n\t' 先選到文昌 Server（確認二號位置都是文昌 Server）\n\tFuncdm.MoveTo 415, 315 : Delay 200\n\tCall TDdmleft() : Delay 200\n\n\t' 帳號輸入欄位\n\tFuncdm.MoveTo 440, 460 : Delay 200\n\tCall TDdmleft() : Delay 200\n\tCall TDdmleft() : Delay 200\n\t' 清除內存舊帳號\n\tFor k = 0 To 22\n\t\tCall TDdmkey(8)\n\t\tDelay 10\n\t\tCall TDdmkey(46)\n\tNext\n\tDelay 200\n\t' 輸入帳號\n\tFuncdm.SendString Handle, Account : Delay 200\n\tCall TDdmkey(13) : Delay 200\n\n\t' 密碼輸入欄位\n\tFuncdm.MoveTo 440, 490 : Delay 200\n\tCall TDdmleft() : Delay 200\n\tCall TDdmleft() : Delay 200\n\t' 清除內存舊密碼\n\tFor k = 0 To 22\n\t\tCall TDdmkey(8)\n\t\tDelay 10\n\t\tCall TDdmkey(46)\n\tNext\n\tDelay 200\n\t' 輸入密碼\n\tFuncdm.SendString Handle, Pass1 : Delay 200\n\tCall TDdmkey(13) : Delay 500\n\n\t' 登入選角畫面或檢查是不是上一次不正常登入\n\tchk_flg = 0\n\tchk_cnt = 0\n\tDo While chk_cnt < 6\n\t\tCall TDdmkey(13) : Delay 1000 ' 登入補按 Enter\n\n\t\t' 先檢查是否出現上一次不正常登入異常\n\t\tdm_ret = Funcdm.FindPic(370, 315, 430, 350, \"last00.bmp\", \"000000\", 0.8, 0, xdm, ydm) : Delay 100\n\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\tAccLogin = 2\n\t\t\tCall TDdmkey(13) : Delay 500 ' 按下 Enter 取消上一次不正常登入 PopWindow\n\t\t\tTracePrint \"【AccLogin】 \" & Account & \" 上一次不正常登入(輸入帳號畫面)\"\n\t\t\tExit Do\n\t\tEnd If\n\n\t\t' 檢查是否已經進入選角畫面\n\t\tdm_ret = Funcdm.FindPic(585, 312, 682, 358, \"EntrySelect.bmp\", \"000000\", 0.8, 0, xdm, ydm) : Delay 100\n\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\tchk_flg = 1\n\t\t\tx1 = xdm + 40 : y1 = ydm + 15 ' 定位到 EntrySelect.bmp\n\t\t\tDelay 100\n\t\t\tExit Do\n\t\tEnd If\n\n\t\tchk_cnt = chk_cnt + 1\n\t\tDelay 500\n\tLoop\n\n\t' 輸入二次密碼\n\tIf chk_flg = 1 Then\n\t\tchk_cnt = 0\n\t\tDo While chk_cnt < 6\n\t\t\tFuncdm.MoveTo x1, y1 : Delay 200\n\t\t\tCall TDdmleft() : Delay 500 ' 按下開始遊戲\n\t\t\tCall TDdmleft() : Delay 500\n\n\t\t\t' 檢查是不是上一次不正常登入（含上一輪送出 2nd 密碼後跳出的情況）\n\t\t\tdm_ret = Funcdm.FindPic(370, 315, 430, 350, \"last00.bmp\", \"000000\", 0.8, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\tAccLogin = 2\n\t\t\t\tFuncdm.MoveTo xdm + 25, ydm + 7 : Delay 200\n\t\t\t\tCall TDdmleft() : Delay 500 ' 滑鼠點掉上一次不正常登入 PopWindow\n\t\t\t\tCall TDdmkey(13) : Delay 500 ' 按下 Enter 取消上一次不正常登入 PopWindow\n\t\t\t\t'Call TDdmkey(13) : Delay 500\n\t\t\t\tTracePrint \"【AccLogin】 \" & Account & \" 上一次不正常登入(輸入二次密碼畫面)\"\n\t\t\t\tExit Do\n\t\t\tEnd If\n\n\t\t\t' 輸入 2nd 密碼\n\t\t\tFuncdm.MoveTo 400, 290 : Delay 200 ' 2nd 密碼輸入框處\n\t\t\tCall TDdmleft() : Delay 200\n\t\t\tFuncdm.SendString Handle, Pass2 : Delay 200\n\t\t\tFuncdm.MoveTo 317, 319 : Delay 200 ' 儲存 2nd 密碼\n\t\t\tCall TDdmleft() : Delay 500\n\t\t\tFuncdm.MoveTo 360, 345 : Delay 200 ' 確定按下 2nd 密碼\n\t\t\tCall TDdmleft() : Delay 3000\n\n\t\t\t' 確認進入跑條模式\n\t\t\tdm_ret = Funcdm.FindPic(240, 540, 290, 560, \"EntryGame.bmp\", \"000000\", 0.8, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\tchk_flg = 2\n\t\t\t\tExit Do\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt + 1\n\t\tLoop\n\tEnd If\n\t\n\t'等待跑條結束進入遊戲\n\tIf chk_flg = 2 Then \n\t\tFuncdm.MoveTo 40, 540 : Delay 200\n\t\tchk_cnt = 0\n\t\tDo While chk_cnt < 40\n\t\t\tCall Funcdm.FindPic(560, 485, 605, 595, \"InGame.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\tAccLogin = 1\n\t\t\t\tExit Do\n\t\t\tEnd If\n\t\t\tDelay 1000\t\t\n\t\t\tchk_cnt = chk_cnt + 1\n\t\tLoop\n\tEnd If\n\n\tDelay 500\nEnd Function\n",
+    "mermaid": "flowchart TD\n    A[\"開始 AccLogin\"] --> B[\"按 Enter 消 PopWindow，選文昌 Server\"]\n    B --> C[\"清舊帳號、輸入帳號並按 Enter\"]\n    C --> D[\"清舊密碼、輸入密碼並按 Enter\"]\n    D --> E{\"迴圈偵測（最多 6 次）\"}\n    E --> F[\"補按 Enter，找 last00.bmp\"]\n    F --> G{\"出現上次不正常登入?\"}\n    G -- \"是\" --> H[\"按 Enter 取消，回傳 AccLogin = 2\"]\n    G -- \"否\" --> I{\"找到 EntrySelect.bmp?\"}\n    I -- \"否\" --> E\n    I -- \"是\" --> J[\"進入選角畫面，開始二次密碼迴圈（最多 6 次）\"]\n    J --> K[\"點擊開始遊戲，找 last00.bmp\"]\n    K --> L{\"出現上次不正常登入?\"}\n    L -- \"是\" --> M[\"滑鼠點掉並按 Enter，回傳 AccLogin = 2\"]\n    L -- \"否\" --> N[\"輸入 2nd 密碼、儲存、按確定\"]\n    N --> O{\"找到 EntryGame.bmp（進跑條）?\"}\n    O -- \"是\" --> Q[\"滑鼠移至 40, 540，偵測 InGame.bmp（最多 40 次）\"]\n    O -- \"否\" --> J\n    Q --> R{\"找到 InGame.bmp?\"}\n    R -- \"是\" --> P[\"回傳 AccLogin = 1\"]\n    R -- \"否\" --> Q\n",
+    "updatedAt": "2026/12/10 09:17:04"
+  },
+  {
+    "id": "fn_1796135731197",
+    "name": "AccException()",
+    "version": "v1.1",
+    "tags": [
+      "視窗與帳號相關",
+      "掛機相關"
+    ],
+    "desc": "關閉例外錯誤視窗",
+    "params": [
+      {
+        "key": "dmexcep",
+        "val": "全域, 專門處理例外錯誤視窗的大漠物件"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "HwndStr",
+        "val": "所有 Exception 窗的 Hwnd"
+      },
+      {
+        "key": "ErrHwndArr",
+        "val": "存放 Exception 窗的 Hwnd 陣列"
+      },
+      {
+        "key": "ErrCode",
+        "val": "發生 Exception 的視窗標題, APP如果有變也要更新"
+      }
+    ],
+    "code": "Sub AccException()\nDim ErrCode,HwndStr, k\nDim ErrHwndArr\n' dmexcep 定義在主程序, 由主程序另外創建一個大漠物件\n\n\tErrCode = \"Exception|online.dat|Microsoft Visual C++ Runtime Library\"\n\n\t' 用標題、類名無法工作\n\tHwndStr = dmexcep.EnumWindow(0, ErrCode, \"\", 1)\t' 找到所有 Exception 窗的 Hwnd\n\tIf Len(HwndStr) > 0 Then \n\t\tErrHwndArr = Split(HwndStr, \",\")\n\t\tTracePrint \"【Main】Exception = \" & HwndStr\n\t\tFor k = 0 To UBound(ErrHwndArr)\n\t\t\tCall dmexcep.SetWindowState(CLng(ErrHwndArr(k)), 0)\t' 將 Exception 窗關閉, 將帶動神州窗關閉\n\t\t\tDelay 1000\n\t\tNext\n\tEnd If\nEnd Sub",
+    "mermaid": "flowchart TD\n    A[\"開始 AccException(ErrCode)\"] --> B[\"以 dmexcep.EnumWindow 搜尋符合 ErrCode 的視窗\"]\n    B --> C{\"是否找到視窗句柄?\"}\n    C -->|否| D[\"結束\"]\n    C -->|是| E[\"TracePrint 視窗句柄清單並切割陣列\"]\n    E --> F[\"逐一呼叫 SetWindowState(hwnd, 0) 關閉並延遲 1000ms\"]\n    F --> D\n",
+    "updatedAt": "2026/12/9 13:56:06"
+  },
+  {
+    "id": "fn_1796108490864",
+    "name": "AccOpenWindow()",
+    "version": "v1.1",
+    "tags": [
+      "視窗與帳號相關",
+      "掛機相關"
+    ],
+    "desc": "開窗",
+    "params": [
+      {
+        "key": "open1.bmp",
+        "val": "放在 Attachment"
+      },
+      {
+        "key": "open2-3.bmp",
+        "val": "放在 Attachment"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "OPENDelay",
+        "val": "等待秒數"
+      }
+    ],
+    "code": "Sub AccOpenWindow()\nDim scrx, scry, OPENDelay\n\tscrx = Plugin.Sys.GetScRX()\n\tscry = Plugin.Sys.GetScRY()\n\tOPENDelay = 8000\n\n\t'按下 Windows-1\n\tKeyDown 91, 1 : Delay 100\n\tKeyPress 49, 1 : Delay 100\n\tKeyUp 91, 1 : Delay 1000\n\n\t'在更新介面按下 open1.bmp 去開窗\n\tDo While True\n\t\tDelay 1000\n\t\tFindPic 0, 0, scrx, scry, \"Attachment:\\open1.bmp\", 0.9, xdm, ydm : Delay 500\n\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\txdm = xdm + 68 : ydm = ydm + 7\n\t\t\tMoveTo xdm, ydm : Delay 500\n\t\t\t'等待開窗約 12 秒，再補點與收尾等待\n\t\t\tLeftClick 1 : Delay OPENDelay\n\t\t\tLeftClick 1 : Delay 4000\n\t\t\tExit Do\n\t\tEnd If\n\tLoop\n\n\t'其實也是等待開窗\n\tDo While True\n\t\tDelay 1000\t'等待開始遊戲\n\t\tFindPic 0, 0, scrx, scry, \"Attachment:\\open2-3.bmp\", 0.9, xdm, ydm : Delay 100\n\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\tTracePrint \"【Main】->【AccOpenWindow】 開窗完成\"\n\t\t\tExit Do\n\t\tEnd If\n\tLoop\n\tDelay 500\nEnd Sub\n",
+    "mermaid": "flowchart TD\n    A[\"開始 AccWindow\"] --> B[\"按下 Win + 1 切視窗\"]\n    B --> C[\"每 1 秒找 open1.bmp\"]\n    C --> D{\"找到了嗎?\"}\n    D -- \"否\" --> C\n    D -- \"是\" --> E[\"移動滑鼠並點擊，等待 8 秒\"]\n    E --> F[\"再點一下並等待 4 秒\"]\n    F --> G[\"每 1 秒找 open2-3.bmp\"]\n    G --> H{\"找到了嗎?\"}\n    H -- \"否\" --> G\n    H -- \"是\" --> I[\"印出開窗完成，等待 0.5 秒並結束\"]",
+    "updatedAt": "2026/12/9 09:09:10"
+  },
+  {
+    "id": "fn_1796103841056",
+    "name": "*CheckDisConnect()",
+    "version": "v1.1",
+    "tags": [
+      "檢查",
+      "掛機相關"
+    ],
+    "desc": "檢查是否斷線, 斷線的話按一下Enter消除登入失敗訊息\nNeed Improve: 上一次不正常斷線 用找文字檢察",
+    "params": [],
+    "returns": [
+      {
+        "key": "CheckDisConnect",
+        "val": "1: 自然斷線, 2: 上一次不正常斷線"
+      }
+    ],
+    "vars": [],
+    "code": "Function CheckDisConnect()\n\tCheckDisConnect = 0\n\tFuncdm.MoveTo 40, 540 : Delay 200\n\tCall Funcdm.FindPic(371, 317, 426, 337, \"DisConnect.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\tIf xdm > 0 And ydm > 0 Then\n\t\tCheckDisConnect = 1\n\t\t' 按掉錯誤，恢復成 CheckNewOpen 狀態\n\t\tCall TDdmkey(13) : Delay 500\n\t\txdm = xdm + 25 : ydm = ydm + 7\n\t\tFuncdm.MoveTo xdm, ydm : Delay 200\n\t\tCall TDdmleft() : Delay 500\n\t\tFuncdm.MoveTo 40, 540 : Delay 1500\n\tEnd If\n\tDelay 200\nEnd Function\n",
+    "mermaid": "",
+    "updatedAt": "2026/12/12 05:47:41"
+  },
+  {
+    "id": "fn_1796103397830",
+    "name": "*CheckDead()",
+    "version": "v1.1",
+    "tags": [
+      "檢查",
+      "掛機相關"
+    ],
+    "desc": "人物死掉回城",
+    "params": [],
+    "returns": [
+      {
+        "key": "CheckDead",
+        "val": "1: 死掉了"
+      }
+    ],
+    "vars": [],
+    "code": "Function CheckDead()\n\tCheckDead = 0\n\t' 死了要用 ESC 才看得到復活\n\tCall TDdmkey(27) : Delay 500\n\tFuncdm.MoveTo 40, 540 : Delay 500\n\tCall Funcdm.FindPic(347, 243, 452, 263, \"dead.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\tIf xdm > 0 And ydm > 0 Then\n\t\tCheckDead = 1\n\t\txdm = xdm + 50 : ydm = ydm + 7\n\t\tFuncdm.MoveTo xdm, ydm : Delay 200\n\t\tCall TDdmleft() : Delay 100\n\t\tCall TDdmleft() : Delay 5000\n\tElse\n\t\tCall TDdmkey(27) : Delay 500\n\tEnd If\nEnd Function\n",
+    "mermaid": "",
+    "updatedAt": "2026/12/8 11:25:50"
+  },
+  {
+    "id": "fn_1796098982323",
+    "name": "*CheckInGame()",
+    "version": "v1.1",
+    "tags": [
+      "檢查",
+      "掛機相關"
+    ],
+    "desc": "查詢是否在遊戲內, 不在的話按一下Enter消除登入失敗訊息",
+    "params": [],
+    "returns": [
+      {
+        "key": "CheckInGame",
+        "val": "1: 在遊戲內"
+      }
+    ],
+    "vars": [],
+    "code": "Function CheckInGame()\n\tCheckInGame = 0\n\tFuncdm.MoveTo 40, 540 : Delay 200\n\tCall Funcdm.FindPic(560, 485, 605, 595, \"InGame.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\tIf xdm > 0 And ydm > 0 Then\n\t\tCheckInGame = 1\n\tElse\n\t\tCall TDdmkey(13) : Delay 1000\n\tEnd If\n\tDelay 1000\nEnd Function\n",
+    "mermaid": "",
+    "updatedAt": "2026/12/12 05:28:34"
+  },
+  {
+    "id": "fn_1796097730997",
+    "name": "*CheckNewOpen()",
+    "version": "v1.1",
+    "tags": [
+      "檢查",
+      "掛機相關"
+    ],
+    "desc": "查詢是否為新開的窗, 開窗後第一個畫面",
+    "params": [],
+    "returns": [
+      {
+        "key": "CheckNewOpen",
+        "val": "1: 新開窗"
+      }
+    ],
+    "vars": [],
+    "code": "Function CheckNewOpen()\n\tCheckNewOpen = 0\n\tFuncdm.MoveTo 40, 540 : Delay 200\n\tCall Funcdm.FindPic(590, 410, 680, 450, \"NewOpen.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\tIf xdm > 0 And ydm > 0 Then\n\t\tCheckNewOpen = 1\n\tEnd If\n\tDelay 200\nEnd Function\n",
+    "mermaid": "",
+    "updatedAt": "2026/12/12 05:28:26"
+  },
+  {
+    "id": "fn_1796030474755",
+    "name": "GuaSetup()",
+    "version": "v1.1",
+    "tags": [
+      "掛機相關"
+    ],
+    "desc": "掛機設定",
+    "params": [],
+    "returns": [],
+    "vars": [],
+    "code": "'********************** 設定掛機 **********************\n' ALT-B -> 日誌 -> 套用設置1 -> 護法仙靈時間到旗下線\n' 戰鬥 -> 檢查修裝助手 ->Exit\n'******************************************************\nSub GuaSetup()\nDim chk_flg, chk_cnt\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\n\t' Step1: 打開掛機設定介面 ALT-B\n\tchk_flg = 0\n\tchk_cnt = 4\t' 4次\n\tDo While chk_cnt > 0\n\t\tCall TDdmkeycomb(18, 66) : Delay 500\n\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\tdm_ret = Funcdm.FindPic(496, 373, 533, 393, \"ALT_B.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse \n\t\t\tCall TDdmkey(27) : Delay 500\n\t\tEnd If\n\t\tchk_cnt = chk_cnt - 1\n\tLoop\n\n\tIf chk_flg = 1 Then \n\t\t' Step2-1: 載入設定值\n\t\tFuncdm.MoveTo 505, 50 : Delay 200\t' 日誌頁面\n\t\tCall TDdmleft() : Delay 500\n\t\tFuncdm.MoveTo 410, 276 : Delay 200\t' 套用設定\n\t\tCall TDdmleft() : Delay 200\n\t\tCall TDdmleft() : Delay 300\n\n\t\t' Step2-2: 護法仙靈自動下線\n\t\tFuncdm.MoveTo 265, 213 : Delay 200\t' 護法仙靈到期自動下線\n\t\tCall TDdmleft() : Delay 200\n\t\tchk_cnt = 4\t' 4次\n\t\tDo While chk_cnt > 0\n\t\t\tFuncdm.MoveTo 505, 50 : Delay 200\t' 移動游標不要遮住\n\t\t\tdm_ret = Funcdm.FindPic(259, 207, 272, 220, \"checked.bmp\", \"000000\", 0.8, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tFuncdm.MoveTo 265, 213 : Delay 200\n\t\t\t\tCall TDdmleft() : Delay 500\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\t\t\n\t\t' Step3: 檢查修裝助手\n\t\tFuncdm.MoveTo 287, 50 : Delay 200\t' 戰鬥頁面\n\t\tCall TDdmleft() : Delay 500\n\t\tchk_cnt = 4\t' 4次\n\t\tDo While chk_cnt > 0\n\t\t\tFuncdm.MoveTo 287, 50 : Delay 200\t' 移動游標不要遮住\n\t\t\tdm_ret = Funcdm.FindPic(273, 167, 287, 180, \"checked.bmp\", \"000000\", 0.8, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tFuncdm.MoveTo 280, 173 : Delay 200\t' 修裝助手\n\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\t\t\n\t\tCall TDdmkey(27) : Delay 500\n\tElse \n\t\tTracePrint \"【GuaSetup】 打不開ALT-B介面\"\n\tEnd If\nEnd Sub\n",
+    "mermaid": "flowchart TD\n    A[\"開始 GuaSetup\"] --> B[\"迴圈最多 4 次 開啟 ALT+B 並找 ALT_B.bmp\"]\n    B -->|未找到| C[\"按 ESC 重試並扣次數\"]\n    C --> B\n    B -->|找到| D[\"切日誌頁並套用設定\"]\n\n    D --> E[\"先點一下護法自動下線 checkbox\"]\n    E --> F[\"迴圈最多 4 次 移開游標並找 checked.bmp\"]\n    F -->|未找到| G[\"重按 checkbox 並扣次數\"]\n    G --> F\n    F -->|找到| H[\"切戰鬥頁 確認修裝助手 checked.bmp\"]\n\n    H --> I[\"切輔助頁 確認輔助按鈕 GuaStop.bmp\"]\n    I --> J[\"切物品取捨頁 確認丟垃圾 GuaStop.bmp\"]\n    J --> J1[\"切寵物輔助頁面 GuaStop.bmp\"]\n    J1 --> K[\"按 ESC 關閉介面並結束\"]\n    B -->|超過次數| L[\"TracePrint 打不開 ALT-B 介面並結束\"]",
+    "updatedAt": "2026/12/9 16:08:56"
+  },
+  {
+    "id": "fn_1796029242059",
+    "name": "GuaStart(continue)",
+    "version": "v1.1",
+    "tags": [
+      "掛機相關"
+    ],
+    "desc": "開始掛機\n0:新開會按下ALT-R\n1:繼續不會按下ALT-R",
+    "params": [
+      {
+        "key": "continue",
+        "val": "0:新開會按下ALT-R; 1:繼續不會按下ALT-R"
+      }
+    ],
+    "returns": [],
+    "vars": [],
+    "code": "'********************** 啟動掛機 **********************\n' ALT-R開始掛機\n' ALT-B打開介面 -> 戰鬥 -> 開啟\n' 輔助介面 -> 開啟\n' 物品介面 -> 開啟\n' 封獸界面 -> 開啟 ->Exit\n'******************************************************\nSub GuaStart(continue)\nDim chk_flg, chk_cnt\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\n\tIf continue = 0 Then \n\t\t' Step1: ALT-R 開始掛機\n\t\tCall TDdmkeycomb(18, 82) : Delay 300\t\t\n\tEnd If\n\t\n\t' Step2: 打開掛機設定介面 ALT-B\n\tchk_flg = 0\n\tchk_cnt = 4\t' 4次\n\tDo While chk_cnt > 0\n\t\tCall TDdmkeycomb(18, 66) : Delay 500\n\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\tdm_ret = Funcdm.FindPic(496, 373, 533, 393, \"ALT_B.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse \n\t\t\tCall TDdmkey(27) : Delay 500\n\t\tEnd If\n\t\tchk_cnt = chk_cnt - 1\n\tLoop\n\t\n\tIf chk_flg = 1 Then \n\t\t' Step3: 檢查戰鬥掛機\n\t\tFuncdm.MoveTo 287, 50 : Delay 200\t' 戰鬥頁面\n\t\tCall TDdmleft() : Delay 500\n\t\tchk_cnt = 4\t' 4次\n\t\tDo While chk_cnt > 0\n\t\t\tFuncdm.MoveTo 287, 50 : Delay 200\t' 移動游標不要遮住\n\t\t\tdm_ret = Funcdm.FindPic(263, 368, 304, 389, \"GuaStop.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tFuncdm.MoveTo 285, 380 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 500\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\t\t\n\t\t' Step4: 檢查輔助按鈕是否在 \"關閉\", 關閉代表已啟用\n\t\tFuncdm.MoveTo 320, 50 : Delay 200\t' 輔助頁面\n\t\tCall TDdmleft() : Delay 500\n\t\tchk_cnt = 4\t' 4次\n\t\tDo While chk_cnt > 0\n\t\t\tFuncdm.MoveTo 320, 50 : Delay 200\t' 移動游標不要遮住\n\t\t\tdm_ret = Funcdm.FindPic(263, 368, 304, 389, \"GuaStop.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tFuncdm.MoveTo 285, 380 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 500\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\t\t\n\t\t' Step5: 檢查丟垃圾按鈕是否在 \"關閉\", 關閉代表已啟用\n\t\tFuncdm.MoveTo 440, 50 : Delay 200\t' 物品取捨介面\n\t\tCall TDdmleft() : Delay 500\n\t\tchk_cnt = 4\t' 4次\n\t\tDo While chk_cnt > 0\n\t\t\tFuncdm.MoveTo 440, 50 : Delay 200\t' 移動游標不要遮住\n\t\t\tdm_ret = Funcdm.FindPic(263, 368, 304, 389, \"GuaStop.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tFuncdm.MoveTo 285, 380 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 500\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\t\t\n\t\t' Step6: 檢查寵物輔助 \"關閉\", 關閉代表已啟用\n\t\tFuncdm.MoveTo 350, 50 : Delay 200\t' 物品取捨介面\n\t\tCall TDdmleft() : Delay 500\n\t\tchk_cnt = 4\t' 4次\n\t\tDo While chk_cnt > 0\n\t\t\tFuncdm.MoveTo 350, 50 : Delay 200\t' 移動游標不要遮住\n\t\t\tdm_ret = Funcdm.FindPic(263, 347, 304, 369, \"GuaStop.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tFuncdm.MoveTo 285, 360 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 500\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\n\t\tCall TDdmkey(27) : Delay 500\n\tElse \n\t\tTracePrint \"【GuaStart】 打不開ALT-B介面\"\n\tEnd If\nEnd Sub\n",
+    "mermaid": "flowchart TD\n    A[\"開始 GuaStart\"] --> B[\"按 ALT+R 開始掛機\"]\n    B --> C[\"迴圈最多 4 次 開啟 ALT+B 並找 ALT_B.bmp\"]\n    C -->|未找到| D[\"按 ESC 重試並扣次數\"]\n    D --> C\n    C -->|找到| E[\"切戰鬥頁 確認戰鬥掛機 GuaStop.bmp\"]\n\n    E --> F[\"確認修裝助手 checked.bmp\"]\n    F --> G[\"切輔助頁 確認輔助按鈕 GuaStop.bmp\"]\n    G --> H[\"切物品取捨頁 確認丟垃圾 GuaStop.bmp\"]\n    H --> I[\"按 ESC 關閉介面並結束\"]\n    C -->|超過次數| J[\"TracePrint 打不開 ALT-B 介面並結束\"]\n",
+    "updatedAt": "2026/12/12 05:53:35"
+  },
+  {
+    "id": "fn_1796026749944",
+    "name": "GuaStop()",
+    "version": "v1.1",
+    "tags": [
+      "掛機相關"
+    ],
+    "desc": "停止掛機",
+    "params": [],
+    "returns": [],
+    "vars": [],
+    "code": "'********************** 停止掛機 **********************\n' ALT-B -> 戰鬥 -> 停止 ->Exit\n'******************************************************\nSub GuaStop()\nDim chk_flg, chk_cnt\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\t\n\t' ALT-R 停止掛機\n\tCall TDdmkeycomb(18, 82) : Delay 300\n\t\n\t' 打開掛機設定介面 ALT-B\n\tchk_flg = 0\n\tchk_cnt = 4\t' 4次\n\tDo While chk_cnt > 0\n\t\tCall TDdmkeycomb(18, 66) : Delay 500\n\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\tdm_ret = Funcdm.FindPic(496, 373, 533, 393, \"ALT_B.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse \n\t\t\tCall TDdmkey(27) : Delay 500\n\t\tEnd If\n\t\tchk_cnt = chk_cnt - 1\n\tLoop\n\n\tIf chk_flg = 1 Then \n\t\tFuncdm.MoveTo 287, 50 : Delay 200\t' 戰鬥頁面\n\t\tCall TDdmleft() : Delay 500\n\t\tchk_cnt = 4\t' 4次\n\t\tDo While chk_cnt > 0\n\t\t\tFuncdm.MoveTo 287, 50 : Delay 200\t' 移動游標不要遮住\n\t\t\tdm_ret = Funcdm.FindPic(263, 368, 304, 389, \"GuaStart.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tFuncdm.MoveTo 285, 380 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 500\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\t\tCall TDdmkey(27) : Delay 500\n\tElse \n\t\tTracePrint \"【GuaStop】 打不開ALT-B介面\"\n\tEnd If\nEnd Sub\n",
+    "mermaid": "flowchart TD\n    A[\"開始 GuaStop\"] --> B[\"按 ALT+R 停止掛機\"]\n    B --> C[\"迴圈最多 4 次 開啟 ALT+B 並找 ALT_B.bmp\"]\n    C -->|未找到| D[\"按 ESC 重試並扣次數\"]\n    D --> C\n    C -->|找到| E[\"點 287, 50 切到戰鬥頁面\"]\n\n    E --> F[\"迴圈最多 4 次 找 GuaStart.bmp\"]\n    F -->|未找到| G[\"點 285, 380 並扣次數\"]\n    G --> F\n    F -->|找到| H[\"按 ESC 關閉介面並結束\"]\n    C -->|超過次數| I[\"TracePrint 打不開 ALT-B 介面並結束\"]",
+    "updatedAt": "2026/12/12 06:05:43"
+  },
+  {
+    "id": "fn_1796024944702",
+    "name": "TimerCheck(TimeUp)",
+    "version": "v1.1",
+    "tags": [
+      "掛機相關",
+      "檢查"
+    ],
+    "desc": "檢測掛機時間並填寫驗證碼\ndx2: KeyPressStr\ndx/gdi/gdi2: SendString\n通用: TDInputQty(CStr(num))\n問題: 找圖, 找文字, 後面delay 要注意, 如果是大量圖片/文字, 後面100ms 加總起要等很久",
+    "params": [
+      {
+        "key": "TimeUp",
+        "val": "時間到期前驗證"
+      },
+      {
+        "key": "BindType",
+        "val": "全域, 傳入榜定方式"
+      },
+      {
+        "key": "Hwnd",
+        "val": "全域, 傳入當前Hwnd"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "FinUse",
+        "val": "是否正在使用延遲符"
+      },
+      {
+        "key": "timer_cnt",
+        "val": "剩餘掛機時間"
+      },
+      {
+        "key": "num",
+        "val": "最終驗證碼"
+      }
+    ],
+    "code": "'********************** 掛機續命 **********************\n' ALT-B -> 日誌 -> 檢查掛機 -> 檢查時間\n' 輔助介面 -> 開啟 -> 輸入時間 -> 開關後檢查輔助\n'******************************************************\nSub TimerCheck(TimeUp)\nDim chk_flg, chk_cnt, FinUse, timer_cnt, k, num\n'dm_ret, xdm, ydm, BindType, Hwnd 在單一線程專用函數為全域變數\n\n\t'Step0: 打開ALT-B掛機介面\n\tchk_flg = 0\n\tchk_cnt = 4\t'4次\n\tDo While chk_cnt > 0\n\t\tCall TDdmkeycomb(18, 66) : Delay 500\n\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\tdm_ret = Funcdm.FindPic(496, 373, 533, 393, \"ALT_B.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse \n\t\t\tCall TDdmkey(27) : Delay 500\n\t\tEnd If\n\t\tchk_cnt = chk_cnt - 1\n\tLoop\n\n\tIf chk_flg = 1 Then \n\t\t'Step1: 翻到日誌頁, 檢查掛機符是否使用中\n\t\tFinUse = 0\n\t\tFuncdm.MoveTo 505, 50 : Delay 200\t'日誌\n\t\tCall TDdmleft() : Delay 500\n\t\tdm_ret = Funcdm.FindStr(376, 168, 385, 178, \"1|2|3|4|5|6|7\", \"ff3900-111111\", 1, xdm, ydm) : Delay 100\n\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\tFinUse = 1\n\t\t\tTracePrint \"【TimerCheck】掛機使用中\"\n\t\tEnd If\n\t\t\n\t\t'Step2: 檢查剩餘掛機分鐘數\n\t\ttimer_cnt = 0\n\t\tFor k = 59 To 10 Step - 1 \n\t\t\tDelay 20\n\t\t\tdm_ret = Funcdm.FindStr(409, 168, 421, 178, Cstr(k), \"ff3900-111111\", 1, xdm, ydm) : Delay 20\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\ttimer_cnt = k : Delay 100\n\t\t\t\tTracePrint \"【TimerCheck】 剩餘時間 = \" & timer_cnt\n\t\t\t\tExit For\n\t\t\tEnd If\n\t\tNext\n\t\t\n\t\t'Step3: 針對掛機時間以及處理每小時驗證碼\n\t\tIf timer_cnt < TimeUp Then\n\t\t\tFuncdm.MoveTo 320, 50 : Delay 200\t'輔助頁面\n\t\t\tCall TDdmleft() : Delay 500\n\t\t\tFuncdm.MoveTo 285, 380 : Delay 200\t'ON/OFF 開關點兩次\n\t\t\tCall TDdmleft() : Delay 500\n\t\t\tCall TDdmleft() : Delay 500\n\t\t\t'檢查四位數字驗證欄位, 有出現才辨識輸入, 沒有就不需要\n\t\t\tdm_ret = Funcdm.FindPic(50, 220, 130, 235, \"timerblank.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 and ydm > 0 Then \n\t\t\t\tFuncdm.MoveTo 80, 225 : Delay 200\n\t\t\t\tCall TDdmleft() : Delay 400\n\t\t\t\t'處理數字驗證\n\t\t\t\tnum = 0\n\t\t\t\tnum = num + 1000 * TimerColor(0)\n\t\t\t\tnum = num + 100 * TimerColor(8)\n\t\t\t\tnum = num + 10 * TimerColor(16)\n\t\t\t\tnum = num + TimerColor(24)\n\t\t\t\tnum = Right(\"000\" & num, 4)\n\t\t\t\tCall TDInputQty(CStr(num))\n\t\t\t\t\n\t\t\t\t'If BindType = \"dx2\" Then \n\t\t\t\t'\tFuncdm.KeyPressStr num, 20\t'dx2\n\t\t\t\t'Else \n\t\t\t\t'\tFuncdm.SendString Hwnd, num\t'gdi / gdi2 / normal\n\t\t\t\t'End If\n\t\t\t\t\n\t\t\t\tDelay 500\n\t\t\t\tCall TDdmkey(13) : Delay 500\n\t\t\t\tTracePrint \"【TimerCheck】 數字驗證碼: \" & num\n\t\t\tEnd If\n\t\tEnd If\n\t\t\n\t\t'Step4: 檢查輔助按鈕是否在 \"關閉\", 關閉代表已啟用\n\t\tFuncdm.MoveTo 320, 50 : Delay 200\t'輔助頁面\n\t\tCall TDdmleft() : Delay 500\n\t\tchk_flg = 0\n\t\tchk_cnt = 4\t'4次\n\t\tDo While chk_cnt > 0\n\t\t\tFuncdm.MoveTo 320, 50 : Delay 200\t'移動游標不要遮住\n\t\t\tdm_ret = Funcdm.FindPic(263, 368, 304, 389, \"GuaStop.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tchk_flg = 1\n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tFuncdm.MoveTo 285, 380 : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 500\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\t\t\n\t\tIf chk_flg = 0 Then \n\t\t\tTracePrint \"【TimerCheck】 數字驗證碼輸入錯誤\"\n\t\tEnd If\n\t\t'Step4: 關閉ALT-B介面\n\t\tCall TDdmkey(27) : Delay 500\n\tElse \n\t\tTracePrint \"【TimerCheck】 打不開ALT-B介面\"\n\tEnd If\nEnd Sub\n\nFunction TimerColor(shx)\nDim cc0, cc1, cc2, cc3, cc4, cc5, cc6, cc7, cc8, cc9, cc10, cc11, cc12\n\tcc0 = Funcdm.GetColor(39 + shx, 208)\n\tcc1 = Funcdm.GetColor(37 + shx, 200)\n\tcc2 = Funcdm.GetColor(36 + shx, 207)\n\tcc3 = Funcdm.GetColor(36 + shx, 201)\n\tcc4 = Funcdm.GetColor(36 + shx, 204)\n\tcc5 = Funcdm.GetColor(35 + shx, 209)\n\tcc6 = Funcdm.GetColor(38 + shx, 203)\n\tcc7 = Funcdm.GetColor(35 + shx, 199)\n\tcc8 = Funcdm.GetColor(36 + shx, 203)\n\tcc9 = Funcdm.GetColor(36 + shx, 205)\n\tcc10 = Funcdm.GetColor(40 + shx, 203)\t'0\n\tcc11 = Funcdm.GetColor(38 + shx, 199)\t'5\n\tcc12 = Funcdm.GetColor(39 + shx, 201)\t'6\n\n\tTimerColor = 0\n\tIf (cc0 = \"ee9e00\" OR cc0 = \"ef9e00\") AND (cc10 = \"ee9e00\" OR cc10 = \"ef9e00\") Then \n\t\tTimerColor = 0\n\tElseIf cc1 = \"ef9e00\" OR cc1 = \"ee9e00\" Then \n\t\tTimerColor = 1\n\tElseIf cc2 = \"ef9e00\" OR cc2 = \"ee9e00\" Then \n\t\tTimerColor = 2\n\tElseIf cc3 = \"ef9e00\" OR cc3 = \"ee9e00\" Then \n\t\tTimerColor = 3\n\tElseIf cc4 = \"ef9e00\" OR cc4 = \"ee9e00\" Then \n\t\tTimerColor = 4\n\tElseIf (cc5 = \"ee9e00\" OR cc5 = \"ef9e00\") AND (cc11 = \"ee9e00\" OR cc11 = \"ef9e00\") Then \n\t\tTimerColor = 5\n\tElseIf (cc6 = \"ee9e00\" OR cc6 = \"ef9e00\") AND (cc12 = \"ee9e00\" OR cc12 = \"ef9e00\") Then \n\t\tTimerColor = 6\n\tElseIf cc7 = \"ef9e00\" OR cc7 = \"ee9e00\" Then \n\t\tTimerColor = 7\n\tElseIf cc8 = \"ef9e00\" OR cc8 = \"ee9e00\" Then \n\t\tTimerColor = 8\n\tElseIf cc9 = \"ef9e00\" OR cc9 = \"ee9e00\" Then \n\t\tTimerColor = 9\n\tEnd If\nEnd Function\n",
+    "mermaid": "flowchart TD\n    A[\"開始 TimerCheck(TimeUp)\"] --> B[\"開啟 ALT+B 並找 ALT_B.bmp 最多 4 次\"]\n    B -->|未開啟| C[\"TracePrint 打不開 ALT-B 介面並結束\"]\n    B -->|已開啟| D[\"切日誌頁 查 FinUse.bmp 與剩餘分鐘數\"]\n\n    D --> E{\"未用掛機符 且 timer_cnt < TimeUp?\"}\n    E -->|是| F[\"切輔助頁 點開關兩次\"]\n    F --> G{\"出現 timerblank.bmp?\"}\n    G -->|是| H[\"呼叫 TimerColor 辨識 4 位數並輸入按 Enter\"]\n    G -->|否| I[\"檢查輔助按鈕是否為 GuaStop.bmp 最多 4 次\"]\n    H --> I\n    E -->|否| I\n\n    I --> J{\"已確認 GuaStop.bmp?\"}\n    J -->|否| K[\"TracePrint 數字驗證碼輸入錯誤\"]\n    J -->|是| L[\"按 ESC 關閉介面並結束\"]\n    K --> L",
+    "updatedAt": "2026/12/22 16:54:09"
+  },
+  {
+    "id": "fn_1796006830414",
+    "name": "AreaFire(FireQty)",
+    "version": "v1.1",
+    "tags": [
+      "掛機相關"
+    ],
+    "desc": "施法自身大範圍攻擊",
+    "params": [
+      {
+        "key": "FireQty",
+        "val": "大範圍施法幾次"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "AreaSkillStr",
+        "val": "\"sk01.bmp|sk02.bmp|...\" 技能小圖片"
+      },
+      {
+        "key": "chk_flg",
+        "val": "是否匹配到 AreaSkillStr 內含的圖片"
+      },
+      {
+        "key": "chk_cnt",
+        "val": "翻頁用的旗標"
+      }
+    ],
+    "code": "'********************* 自身範圍技 *********************\n' 劍 : 劍盪 \n' 勇 : 激脈電勁sk01/sk02\n' 術 : 鬼燃八火sk03/sk04, (術奧)sk07/sk08 , 腥風sk05/sk06\n' 道 : 淨世 sk03/sk04\n' 僧 : 如來天裁 \n' 通 : 天地根sk09/sk10\n'******************************************************\nSub AreaFire(FireQty)\nDim AreaSkillStr, chk_cnt, chk_flg, k\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\n\tIf FireQty <= 0 Then Exit Sub\n\n\tAreaSkillStr = \"sk01.bmp|sk02.bmp|sk03.bmp|sk04.bmp|sk05.bmp|sk06.bmp|sk07.bmp|sk08.bmp|sk09.bmp|sk10.bmp\"\n\n\tchk_flg = 0\n\tchk_cnt = 0\n\tDo While chk_cnt < 2\n\t\tFuncdm.MoveTo 40, 540 : Delay 150\n\t\tdm_ret = Funcdm.FindPic(609, 485, 715, 565, AreaSkillStr, \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\tIf dm_ret >= 0 And xdm >= 0 And ydm >= 0 Then\n\t\t\tchk_flg = 1\n\t\t\tFuncdm.MoveTo xdm + 15, ydm + 15 : Delay 200\n\t\t\tCall TDdmright() : Delay 250\n\t\t\tExit Do\n\t\tElse\n\t\t\t' 僅在第一次沒找到時執行翻頁，避免最後一次翻完空轉\n\t\t\tIf chk_cnt = 0 Then\n\t\t\t\tFuncdm.MoveTo 620, 550 : Delay 200\n\t\t\t\tFuncdm.WheelDown : Delay 350\n\t\t\tEnd If\n\t\tEnd If\n\t\tchk_cnt = chk_cnt + 1\n\tLoop\n\n\tSelect Case chk_flg\n\t\tCase 0\n\t\t\tTracePrint \"【AreaFire】未找到自身大範圍殺傷技能\"\n\t\tCase 1\n\t\t\tFuncdm.MoveTo 400, 200 : Delay 200\n\t\t\tFor k = 1 To FireQty\n\t\t\t\tCall TDdmright() : Delay 500\n\t\t\t\tCall TDdmright() : Delay 4000\n\t\t\tNext\n\tEnd Select\nEnd Sub\n",
+    "mermaid": "flowchart TD\n    A[\"開始 AreaFire(FireQty)\"] --> B{\"FireQty <= 0?\"}\n    B -->|是| C[\"結束\"]\n    B -->|否| D[\"找 sk01~sk10 技能 最多翻頁 1 次\"]\n\n    D -->|未找到| E[\"TracePrint 未找到技能\"]\n    E --> C\n    D -->|找到| F[\"右鍵選技能 移至 400, 200\"]\n    F --> G[\"執行 FireQty 次雙右鍵施放\"]\n    G --> C",
+    "updatedAt": "2026/12/9 09:09:15"
+  },
+  {
+    "id": "fn_1795956690654",
+    "name": "GotoBank()",
+    "version": "v1.1",
+    "tags": [
+      "跑定位",
+      "掛機相關"
+    ],
+    "desc": "在城內走到錢莊並取錢\n四聖祭台會先避免踩坑",
+    "params": [],
+    "returns": [],
+    "vars": [
+      {
+        "key": "castle",
+        "val": "接收 CheckCastle() 傳回的城鎮索引"
+      },
+      {
+        "key": "chk_flg",
+        "val": "檢查 flag"
+      },
+      {
+        "key": "chk_cnt",
+        "val": "Do While 計數旗標"
+      }
+    ],
+    "code": "Sub GotoBank()\nDim castle, chk_flg, chk_cnt, x1, y1\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\n\t'Step0: 打開大地圖介面\n\tCall TDdmkeycomb(18, 87) : Delay 500\n\tdm_ret = Funcdm.FindPic(735, 373, 775, 395, \"ALT_W.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\tIf xdm > 0 AND ydm > 0 Then \n\t\tFuncdm.MoveTo 505, 295 : Delay 200\t'功能\n\t\tCall TDdmleft() : Delay 500\n\tEnd If\n\n\t'Step1: 如果在四聖祭台, 先挪動一下位置避免跑到錢裝踩陷阱\n\tcastle = CheckCastle()\n\tIf castle = 13 Then \n\t\tdm_ret = Funcdm.FindPic(489, 94, 789, 255, \"4S_locate.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t'TracePrint \"四聖祭台定位X:Y(Y>148,X->588) = \" & xdm & \":\" & ydm\n\t\tIf ydm > 148 Then \n\t\t\tIf xdm > 588 Then\n\t\t\t\tFuncdm.MoveTo xdm + 28, ydm + 18 : Delay 200\n\t\t\t\tCall TDdmleft() : Delay 1500\n\t\t\tElse\n\t\t\t\tFuncdm.MoveTo xdm + 68, ydm + 25 : Delay 200\n\t\t\t\tCall TDdmleft() : Delay 1500\n\t\t\tEnd If\n\t\tEnd If\n\tEnd If\n\n\t'Step2: 在ALT-W介面點選錢莊掌櫃首次八秒\n\tdm_ret = Funcdm.FindStr(536, 268, 642, 399, \"Banker\", \"FFFFFF-000000\", 1, xdm, ydm) : Delay 100\n\tIf xdm > 0 And ydm > 0 Then \n\t\tx1 = xdm + 20\n\t\ty1 = ydm + 5\n\t\tFuncdm.MoveTo x1, y1 : Delay 200\t'點Banker Str\n\t\tCall TDdmleft() : Delay 8000\n\tEnd If\n\t\n\t'Step 3: 確認是否已出現錢莊介面（bank.bmp），未到位則最多再點 4 次、每次等 3 秒\n\tchk_flg = 0\n\tchk_cnt = 4\t'4次\n\tDo While chk_cnt > 0\n\t\tdm_ret = Funcdm.FindPic(125, 370, 175, 395, \"bank.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse \n\t\t\tFuncdm.MoveTo 505, 295 : Delay 100\t'功能\n\t\t\tCall TDdmleft() : Delay 200\n\t\t\tFuncdm.MoveTo x1, y1 : Delay 100\t'持續點Banker Str\n\t\t\tCall TDdmleft() : Delay 3000\n\t\tEnd If\n\t\tchk_cnt = chk_cnt - 1\n\tLoop\n\n\t'Step4: 找到錢莊後點選進入私人帳戶\n\tIf chk_flg = 1 Then \n\t\tFuncdm.MoveTo 40, 300 : Delay 100\t'錢莊老闆對話介面空白處\n\t\tCall TDdmright() : Delay 500\n\t\tCall TDdmright() : Delay 400\n\t\tCall TDdmright() : Delay 300\n\t\t'SelfPak = 個人保險箱Str\n\t\tx1 = 40 : y1 = 540\t'空白處隨意點\n\t\tdm_ret = Funcdm.FindStr(91, 154, 200, 250, \"SelfPak\", \"212021-000000\", 1, xdm, ydm) : Delay 100\n\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\tx1 = xdm + 20\n\t\t\ty1 = ydm + 5\n\t\t\tFuncdm.MoveTo x1, y1 : Delay 100' 點選個人保險箱Str\n\t\t\tCall TDdmleft() : Delay 1000\n\t\tEnd If\n\t\tchk_cnt = 4\n\t\tDo While chk_cnt > 0\n\t\t\tdm_ret = Funcdm.FindPic(8, 343, 35, 357, \"InBank.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 AND ydm > 0 Then \n\t\t\t\tExit Do\n\t\t\tElse \n\t\t\t\tFuncdm.MoveTo x1, y1 : Delay 100\t'點選個人保險箱Str\n\t\t\t\tCall TDdmleft() : Delay 1000\t\t'再點一次\n\t\t\tEnd If\n\t\t\tchk_cnt = chk_cnt - 1\n\t\tLoop\n\t\tFuncdm.MoveTo 20, 349 : Delay 200\t'取錢\n\t\tCall TDdmleft() : Delay 500\n\t\tCall TDdmkey(13) : Delay 500\n\t\tTracePrint \"【GotoBank】找到銀行／抵達錢莊\"\n\tElse \n\t\tTracePrint \"【GotoBank】沒找到銀行／未能抵達錢莊\"\n\tEnd If\n\tCall TDdmkey(27) : Delay 500\nEnd Sub\n",
+    "mermaid": "flowchart TD\n    A[\"開始 BankGoto\"] --> B[\"Step0: 按 ALT+W 並確認 ALT_W.bmp\"]\n    B -->|找到| C[\"點擊 505, 295 功能\"]\n    B -->|未找到| D[\"Step1: 檢查 castle = CheckCastle\"]\n    C --> D\n\n    D --> E{\"castle = 13 四聖祭台?\"}\n    E -->|是| F[\"找 4S_locate.bmp 依座標微調走位 等 1500ms\"]\n    E -->|否| G[\"Step2: 找 Banker 並點擊 首次等 8000ms\"]\n    F --> G\n\n    G --> H[\"Step3: 迴圈最多 4 次 檢查 bank.bmp\"]\n    H -->|找到| I[\"chk_flg = 1\"]\n    H -->|未找到| J[\"點 505, 295 與 x1, y1 等 3000ms 並扣次數\"]\n    J --> H\n\n    I --> K{\"chk_flg = 1?\"}\n    K -->|是| L[\"Step4: 空白處右鍵 3 次清對話\"]\n    L --> M[\"找 SelfPak 並點擊等 1000ms\"]\n    M --> N[\"迴圈最多 4 次 檢查 InBank.bmp\"]\n    N -->|找到| O[\"點 20, 349 取錢並按 Enter\"]\n    N -->|未找到| P[\"點 x1, y1 等 1000ms 並扣次數\"]\n    P --> N\n    O --> Q[\"TracePrint 找到銀行 並按 ESC\"]\n\n    K -->|否| R[\"TracePrint 未找到銀行 並按 ESC\"]\n    R --> S[\"結束 BankGoto\"]\n    Q --> S",
+    "updatedAt": "2026/12/13 15:26:21"
+  },
+  {
+    "id": "fn_1795923959059",
+    "name": "*CheckCastle()",
+    "version": "v1.1",
+    "tags": [
+      "檢查",
+      "掛機相關"
+    ],
+    "desc": "檢查神州各地城鎮\n**需要與官方一同更新",
+    "params": [],
+    "returns": [
+      {
+        "key": "CheckCastle",
+        "val": "傳回城鎮所引, 索引內容參考程式碼內註解"
+      }
+    ],
+    "vars": [
+      {
+        "key": "Castle",
+        "val": "城鎮索引(FindStr 代號)"
+      }
+    ],
+    "code": "Function CheckCastle()\nDim Castle\n'索引對應（0 開始）：\n' 0:京城(C01)\t\t1:玄州城(C02)\t2:祈州城(C03)\t3:維摩洞天(C04)\t4:東戶町(C05)\n' 5:侏人部落(C06)\t6:高昌郡(C07)\t7:孔雀城(C08)\t8:九曲邪徑(C09)\t9:吐蕃集鎮(C10)\n' 10:波斯西市(C11)\t11:靜默之丘(C12)12:浮世夢鄉(C13)13:四聖祭台(C14)14:王都盧索(C15)\n' 15:溥山新郡(C16)\t16:璇鶯鎮(C17)\t17:泰源大社(C18)18:龍池大社(C19)19:龍川府(C20)\n' 20:蒼狼部落(C21)\n\n\tCastle = \"C01|C02|C03|C04|C05|C06|C07|C08|C09|C10|C11|C12|C13|C14|C15|C16|C17|C18|C19|C20|C21\"\n\n\tCheckCastle = - 1 \n\tFuncdm.MoveTo 40, 540 : Delay 100\n\tdm_ret = Funcdm.FindStr(85, 485, 198, 503, Castle, \"FFFFFF-000000\", 1, xdm, ydm) : Delay 100\n\tIf dm_ret >= 0 And xdm >= 0 And ydm >= 0 Then \n\t\tCheckCastle = dm_ret\n\tEnd If\n\tDelay 100\nEnd Function\n",
+    "mermaid": "",
+    "updatedAt": "2026/12/10 08:35:49"
+  },
+  {
+    "id": "fn_1795907216054",
+    "name": "BackCastle()",
+    "version": "v1.1",
+    "tags": [
+      "掛機相關",
+      "跑定位"
+    ],
+    "desc": "回城",
+    "params": [],
+    "returns": [],
+    "vars": [
+      {
+        "key": "BackCastleStr",
+        "val": "\"B01.bmp|B02.bmp|B03.bmp\" ' 0:B01(術者技能), 1:B02(術者技能), 2:B03(回城/縮地符)"
+      },
+      {
+        "key": "chk_flg",
+        "val": "是否匹配到 BackCastleStr 內含的圖片"
+      },
+      {
+        "key": "chk_cnt",
+        "val": "翻頁用的旗標"
+      }
+    ],
+    "code": "'********************** 注意事項 **********************\n' B03.bmp (遁天符) 截圖一率只能用 F1, 掛機時請放 F1\n'******************************************************\nSub BackCastle()\nDim chk_flg, chk_cnt, BackCastleStr\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\n\tBackCastleStr = \"B01.bmp|B02.bmp|B03.bmp\" ' 0:B01(術者技能), 1:B02(術者技能), 2:B03(回城/遁天符)\n\n\tchk_flg = 0\n\tchk_cnt = 0\n\tDo While chk_cnt < 2\n\t\tFuncdm.MoveTo 40, 540 : Delay 150\n\t\tdm_ret = Funcdm.FindPic(609, 485, 715, 565, BackCastleStr, \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\tIf dm_ret >= 0 And xdm >= 0 And ydm >= 0 Then\n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse\n\t\t\t' 僅在第一次沒找到時執行翻頁，避免最後一次翻完空轉\n\t\t\tIf chk_cnt = 0 Then\n\t\t\t\tFuncdm.MoveTo 620, 550 : Delay 200\n\t\t\t\tFuncdm.WheelDown : Delay 350\n\t\t\tEnd If\n\t\tEnd If\n\t\tchk_cnt = chk_cnt + 1\n\tLoop\n\n\t' 狀態分析與執行\n\tSelect Case chk_flg\n\t\tCase 0\n\t\t\tTracePrint \"【BackCastle】翻頁後仍未找到回城技能或回城符\"\n\t\tCase 1\n\t\t\t' 移動到找到的圖示中心點並右鍵\n\t\t\tFuncdm.MoveTo xdm + 15, ydm + 15 : Delay 200\n\t\t\tCall TDdmright() : Delay 250\n\t\t\t' dm_ret = 2 代表找到 B03.bmp（回城/遁天符）；0~1 代表術者技能 B01~B02\n\t\t\tIf dm_ret = 2 Then\n\t\t\t\t' 回城符：視需要補按一次確保觸發\n\t\t\t\tCall TDdmright() : Delay 100\n\t\t\tElse\n\t\t\t\t' 術者技能：移至遊戲畫面 250, 200 右鍵施放多次確保生效\n\t\t\t\tFuncdm.MoveTo 250, 200 : Delay 200\n\t\t\t\tCall TDdmright() : Delay 200\n\t\t\t\tCall TDdmright() : Delay 300\n\t\t\t\tCall TDdmright()\n\t\t\tEnd If\n\t\t\t' 施放後把滑鼠移開並等待傳送回城\n\t\t\tFuncdm.MoveTo 40, 540 : Delay 5000\n\tEnd Select\nEnd Sub\n",
+    "mermaid": "flowchart TD\n    A[\"開始 BackCastle\"] --> B[\"檢查頁數計數 chk_cnt < 2\"]\n    B -->|否| C[\"chk_flg = 0 未找到\"]\n    B -->|是| D[\"滑鼠移至 40, 540 避開遮擋\"]\n    D --> E[\"FindPic 搜尋 B01~B03\"]\n    E -->|找到| F[\"chk_flg = 1 跳出迴圈\"]\n    E -->|未找到| G{\"chk_cnt = 0?\"}\n    G -->|是| H[\"移至 620, 550 並 WheelDown 翻頁\"]\n    H --> I[\"chk_cnt + 1\"]\n    G -->|否| I\n    I --> B\n\n    F --> J[\"移至圖示中心點並右鍵 TDdmright\"]\n    J --> K{\"dm_ret = 2 回城符?\"}\n    K -->|是| L[\"補按一次右鍵確保觸發\"]\n    K -->|否 術者技能| M[\"移至 250, 200 右鍵施放 3 次\"]\n    L --> N[\"滑鼠移至 40, 540 並等待 3000ms\"]\n    M --> N\n    C --> O[\"TracePrint 未找到回城技能或回城符\"]\n",
+    "updatedAt": "2026/12/23 13:51:13"
+  },
+  {
+    "id": "fn_1795851244258",
+    "name": "BackAttack()",
+    "version": "v1.1",
+    "tags": [
+      "掛機相關",
+      "跑定位"
+    ],
+    "desc": "返回掛機",
+    "params": [],
+    "returns": [],
+    "vars": [
+      {
+        "key": "BackAttackStr",
+        "val": "\"A01.bmp|A02.bmp|A03.bmp|A04.bmp|A05.bmp\" ' 0:A01, 1:A02, 2:A03, 3:A04, 4:A05(遁天符)"
+      },
+      {
+        "key": "chk_flg",
+        "val": "是否匹配到 BackAttackStr 內含的圖片"
+      },
+      {
+        "key": "chk_cnt",
+        "val": "翻頁用的旗標"
+      }
+    ],
+    "code": "'********************** 注意事項 **********************\n' A05.bmp (縮地符) 截圖一率只能用 F4, 掛機時請放 F4\n'******************************************************\nSub BackAttack()\nDim chk_flg, chk_cnt, BackAttackStr\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\n\tBackAttackStr = \"A01.bmp|A02.bmp|A03.bmp|A04.bmp|A05.bmp\" ' 0:A01, 1:A02, 2:A03, 3:A04, 4:A05(縮地符)\n\n\tchk_flg = 0\n\tchk_cnt = 0\n\tDo While chk_cnt < 2\n\t\tFuncdm.MoveTo 40, 540 : Delay 150\n\t\tdm_ret = Funcdm.FindPic(609, 485, 715, 565, BackAttackStr, \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\tIf dm_ret >= 0 And xdm >= 0 And ydm >= 0 Then\n\t\t\tchk_flg = 1\n\t\t\tExit Do\n\t\tElse\n\t\t\t' 僅在第一次沒找到時執行翻頁，避免最後一次翻完空轉\n\t\t\tIf chk_cnt = 0 Then\n\t\t\t\tFuncdm.MoveTo 620, 550 : Delay 200\n\t\t\t\tFuncdm.WheelDown : Delay 350\n\t\t\tEnd If\n\t\tEnd If\n\t\tchk_cnt = chk_cnt + 1\n\tLoop\n\t\n\t' 狀態分析與執行\n\tSelect Case chk_flg\n\t\tCase 0\n\t\t\tTracePrint \"【BackAttack】翻頁後仍未找到縮地技能或縮地符\"\n\t\tCase 1\n\t\t\t' 移動到找到的圖示中心點並右鍵\n\t\t\tFuncdm.MoveTo xdm + 15, ydm + 15 : Delay 200\n\t\t\tCall TDdmright() : Delay 250\n\t\t\t' dm_ret = 4 代表找到 A05.bmp（縮地符）；0~3 代表道人技能 A01~A04\n\t\t\tIf dm_ret = 4 Then\n\t\t\t\t' 縮地符：視需要補按一次確保觸發\n\t\t\t\tCall TDdmright() : Delay 100\n\t\t\tElse\n\t\t\t\t' 道人技能：移至遊戲畫面 250, 200 右鍵施放多次確保生效\n\t\t\t\tFuncdm.MoveTo 250, 200 : Delay 200\n\t\t\t\tCall TDdmright() : Delay 200\n\t\t\t\tCall TDdmright() : Delay 300\n\t\t\t\tCall TDdmright()\n\t\t\tEnd If\n\t\t\t' 施放後把滑鼠移開並等待傳送／飛回戰鬥區\n\t\t\tFuncdm.MoveTo 40, 540 : Delay 5000\n\tEnd Select\nEnd Sub\n",
+    "mermaid": "flowchart TD\n    A[\"開始 BackAttack\"] --> B[\"檢查頁數計數 chk_cnt < 2\"]\n    B -->|否| C[\"chk_flg = 0 未找到\"]\n    B -->|是| D[\"滑鼠移至 40, 540 避開遮擋\"]\n    D --> E[\"FindPic 搜尋 A01~A05\"]\n    E -->|找到| F[\"chk_flg = 1 跳出迴圈\"]\n    E -->|未找到| G{\"chk_cnt = 0?\"}\n    G -->|是| H[\"移至 620, 550 並 WheelDown 翻頁\"]\n    H --> I[\"chk_cnt + 1\"]\n    G -->|否| I\n    I --> B\n\n    F --> J[\"移至圖示中心點並右鍵 TDdmright\"]\n    J --> K{\"ret_dm = 4 遁天符?\"}\n    K -->|是| L[\"補按一次右鍵確保觸發\"]\n    K -->|否 道人技能| M[\"移至 250, 200 右鍵施放 3 次\"]\n    L --> N[\"滑鼠移至 40, 540 並等待 3000ms\"]\n    M --> N\n    C --> O[\"TracePrint 未找到縮地或遁天符\"]\n",
+    "updatedAt": "2026/12/23 13:51:48"
+  },
+  {
+    "id": "fn_1795759407574",
+    "name": "TradeSystem(Sender, Receiver, Qty)",
+    "version": "v1.0",
+    "tags": [
+      "交易系統",
+      "抽印信"
+    ],
+    "desc": "在 Sender 與 Receiver 之間做交易",
+    "params": [
+      {
+        "key": "Funcdm",
+        "val": "全域, 單線大漠物件"
+      },
+      {
+        "key": "KMData",
+        "val": "全域, 360度物件"
+      },
+      {
+        "key": "Sender",
+        "val": "全域, 取 UserArr(Sender), Sender 為 UserArr 成員的序號"
+      },
+      {
+        "key": "Receiver",
+        "val": "全域, 取 UserArr(Receiver), Receiver 為 UserArr 成員的序號"
+      },
+      {
+        "key": "Qty",
+        "val": "全域, 交易數量, TradeGive 傳送數量"
+      },
+      {
+        "key": "Rlist",
+        "val": "全域, 圖字串, 投放的物品, 可用 | 隔開多圖, 多物品投放勿參考返回值"
+      },
+      {
+        "key": "Llist",
+        "val": "全域, 圖字串, 確認投放的物品,  可用 | 隔開多圖"
+      },
+      {
+        "key": "ItemList",
+        "val": "全域, 圖字串, 投放的物品, 可用 | 隔開多圖"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "proc",
+        "val": "流程控制"
+      },
+      {
+        "key": "chk_flg",
+        "val": "迴圈指標控制"
+      }
+    ],
+    "code": "Sub TradeSystem(Sender, Receiver, Qty)\nDim proc, chk_flg, startTime, stepTime, Rlist, Llist, ItemList\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\n\tRlist = \"DawanR.bmp\"\n\tLlist = \"DawanL.bmp\"\n\tItemList = \"PXiaoWei.bmp|PDuDu.bmp|PZhongLang.bmp|PBigStone.bmp\"\n\n\tproc = 1\n\tstartTime = GetTickCount() ' 控制整套交易總時間不超過 60 秒的全局計時器\n\tTracePrint \"【交易啟動】發起方Sender=\" & Sender & \" -> 接收方Receiver=\" & Receiver\n\n\tWhile proc > 0 And proc < 6\n\t\t' 全局超時機制：整套交易如果超過 60 秒沒做完，強制中斷，避免死鎖\n\t\tIf GetTickCount() - startTime > 60000 Then\n\t\t\tTracePrint \"【警告】交易總時間超過 60 秒，強制中斷交易！\"\n\t\t\tExit Sub\n\t\tEnd If\n\t\t\t\n\t\t' -------------------------------------------------------------------------\n\t\t' 步驟 1：【發起方歸零與發起交易】\n\t\t' 偵測是否卡在 ESC 系統選單，確認乾淨後，不斷尋找 Receiver，直到鎖定為止\n\t\t' -------------------------------------------------------------------------\n\t\tIf proc = 1 Then\n\t\t\tSet Funcdm = DmArr(Sender)\n\t\t\tKMData = KMArr(Sender)\n\t\t\t\n\t\t\t' 1. 歸零檢查：如果畫面上還留著 ESC 系統選單，先清乾淨\n\t\t\tchk_flg = 0\n\t\t\tWhile chk_flg = 0\n\t\t\t\tdm_ret = Funcdm.FindPic(540, 370, 580, 395, \"MULT_ESC.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\t\tIf xdm > 0 And ydm > 0 Then \n\t\t\t\t\tCall TDdmkey(27) : Delay 300\n\t\t\t\tElse \n\t\t\t\t\tchk_flg = 1\n\t\t\t\tEnd If\n\t\t\tWend\n\t\t\t\n\t\t\t' 2. 尋找目標：在 While 尋找目標前原地初始化計時器\n\t\t\tchk_flg = 0\n\t\t\tstepTime = GetTickCount()\n\t\t\tWhile chk_flg = 0\n\t\t\t\tIf GetTickCount() - stepTime > 15000 Then\n\t\t\t\t\tTracePrint \"【步驟1失敗】周圍完全找不到目標 \" & UserArr(Receiver) & \"，中斷交易！\"\n\t\t\t\t\tExit Sub\n\t\t\t\tEnd If\n\t\t\t\t' 按住右Alt顯示周邊玩家 ID\n\t\t\t\tCall Plugin.bgkms6_10.KeyDown(KMData, \"RightAlt\") : Delay 300\n\t\t\t\tdm_ret = Funcdm.FindStr(0, 0, 800, 480, UserArr(Receiver), \"FFFFFF-111111\", 0.9, xdm, ydm) : Delay 100\n\t\t\t\tCall Plugin.bgkms6_10.KeyUp(KMData, \"RightAlt\") : Delay 100 ' 釋放右Alt\n\t\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\t\tchk_flg = 1\n\t\t\t\tElse\n\t\t\t\t\tDelay 500  ' 沒找到名字，原地溫和地 Delay 500 毫秒，然後繼續 While 循環重試\n\t\t\t\tEnd If\n\t\t\tWend\n\t\t\t\n\t\t\t' 3. 確定找到目標了，執行點擊交易動作\n\t\t\tTracePrint \"【步驟1】成功鎖定目標名字位置\"\n\t\t\txdm = xdm + 20 : ydm = ydm + 50 ' 微調至人物身體中心\n\t\t\tFuncdm.MoveTo xdm, ydm : Delay 200\n\t\t\tCall TDdmkeycomb(18, 84) : Delay 200 ' 按下快捷鍵 ALT - T \n\t\t\tCall TDdmleft() : Delay 200 ' 點擊玩家發起交易\n\t\t\tproc = 2\n\t\tEnd If\n\t\t\t\n\t\t' -------------------------------------------------------------------------\n\t\t' 步驟 2：【接收方確認請求】\n\t\t' Receiver 檢查是否有來自 Sender 的黃色交易請求。\n\t\t' 因為步驟 1 點擊後黃字必定秒出，這裡直接進行單次偵測，沒抓到就果斷退回步驟 1 重來。\n\t\t' -------------------------------------------------------------------------\n\t\tIf proc = 2 Then\n\t\t\tSet Funcdm = DmArr(Receiver)\n\t\t\t\n\t\t\t' 直接找一次 Sender 的黃色名字\n\t\t\tchk_flg = 0\t\t\t\n\t\t\tdm_ret = Funcdm.FindStr(0, 0, 800, 480, UserArr(Sender), \"EE9E00-111111\", 0.9, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\tTracePrint \"【步驟2】發現交易請求，點擊接受\"\n\t\t\t\txdm = xdm + 20 : ydm = ydm + 40\n\t\t\t\tFuncdm.MoveTo xdm, ydm : Delay 100\n\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\t\tchk_flg = 1\n\t\t\tElse\n\t\t\t\t' 沒看到黃字，代表剛剛沒點到交易，果斷回步驟 1 重新發起\n\t\t\t\tTracePrint \"【步驟2提示】未發現交易請求，立刻退回步驟 1 重新發起交易\"\n\t\t\t\tproc = 1 : Delay 300\n\t\t\tEnd If\n\t\t\t\n\t\t\t' 把滑鼠移開，不遮住交易視窗影響下一個判斷\n\t\t\tFuncdm.MoveTo 10, 500 : Delay 100\n\t\t\t\n\t\t\tIf chk_flg = 1 Then \n\t\t\t\t' 開了交易視窗，檢查交易對象是否正確\n\t\t\t\tdm_ret = Funcdm.FindStr(510, 74, 630, 91, UserArr(Sender), \"FFFFFF-111111\", 0.9, xdm, ydm) : Delay 100\n\t\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\t\tTracePrint \"【步驟2】交易對象正確!!\"\n\t\t\t\t\tproc = 3 ' 順利進入步驟 3\n\t\t\t\tElse\n\t\t\t\t\t' 交易對象錯誤處理\n\t\t\t\t\tTracePrint \"【步驟2提示】交易對象錯誤，按下 Esc 退出\"\n\t\t\t\t\tCall TDdmkey(27) : Delay 300\n\t\t\t\t\tproc = 1\n\t\t\t\tEnd If\n\t\t\tEnd If\n\t\tEnd If\n\t\t\n\t\t' -------------------------------------------------------------------------\n\t\t' 步驟 3：【發起方投放物資與打勾】\n\t\t' Sender 先確認交易視窗開啟 (PUV_N)，才呼叫 TradeSend()，最後打勾\n\t\t' -------------------------------------------------------------------------\n\t\tIf proc = 3 Then\n\t\t\tSet Funcdm = DmArr(Sender)\n\t\t\t\n\t\t\t' 1. 先偵測交易視窗是否有成功開啟 (尋找未確認圖標)\n\t\t\tdm_ret = Funcdm.FindPic(625, 170, 660, 205, \"PUV_N.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\tTracePrint \"【步驟3】偵測到交易窗已開啟，開始投放物資...\"\n\t\t\t\t' 2. 確定視窗開了，移開滑鼠並放心地丟物資\n\t\t\t\tFuncdm.MoveTo 10, 510 : Delay 200 \n\t\t\t\tCall TradeSend(Qty, Rlist, Llist)\n\t\t\t\t\n\t\t\t\t' 3. 開始進行 Sender 端的「打勾確認」\n\t\t\t\tchk_flg = 0\n\t\t\t\tstepTime = GetTickCount() \n\t\t\t\tWhile chk_flg = 0 And (GetTickCount() - stepTime < 15000)\n\t\t\t\t\tdm_ret = Funcdm.FindPic(575, 305, 610, 340, \"PDV_Y.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\t\t\tchk_flg = 1 ' 已成功打勾\n\t\t\t\t\tElse\n\t\t\t\t\t\t' 還沒打勾，點擊打勾鈕\n\t\t\t\t\t\tFuncdm.MoveTo 591, 328 : Delay 100\n\t\t\t\t\t\tCall TDdmleft() : Delay 300\n\t\t\t\t\t\tFuncdm.MoveTo 10, 500 : Delay 200\n\t\t\t\t\tEnd If\n\t\t\t\tWend\n\t\t\t\t\n\t\t\t\tIf chk_flg = 1 Then\n\t\t\t\t\tproc = 4\n\t\t\t\tElse\n\t\t\t\t\tTracePrint \"【步驟3失敗】Sender 物資丟完但打勾超時，按 ESC 退回步驟 1\"\n\t\t\t\t\tCall TDdmkey(27) : Delay 300\n\t\t\t\t\tproc = 1\n\t\t\t\tEnd If\n\t\t\t\t\n\t\t\tElse\n\t\t\t\t' 交易視窗根本沒開成功（可能對方沒點到接受，或者Lag）\n\t\t\t\tTracePrint \"【步驟3失敗】未開啟交易視窗，按 ESC 退回步驟 1 歸零\"\n\t\t\t\tCall TDdmkey(27) : Delay 300\n\t\t\t\tproc = 1\n\t\t\tEnd If\n\t\tEnd If\n\t\t\n\t\t' -------------------------------------------------------------------------\n\t\t' 步驟 4：【接收方打勾確認 & 按下執行】\n\t\t' Receiver 進行確認打勾，隨後按下「執行交換」\n\t\t' -------------------------------------------------------------------------\n\t\tIf proc = 4 Then\n\t\t\tSet Funcdm = DmArr(Receiver)\n\t\t\t\n\t\t\t' 1. 先將兌換完畢以及多餘的原料丟回傳送方，不需要精準丟回\n\t\t\tCall TradeRecv(ItemList)\n\t\t\t\n\t\t\t' 2. Receiver 點擊打勾確認\n\t\t\tchk_flg = 0\n\t\t\tstepTime = GetTickCount()\n\t\t\tWhile chk_flg = 0 And (GetTickCount() - stepTime < 15000)\n\t\t\t\tdm_ret = Funcdm.FindPic(575, 305, 610, 340, \"PDV_Y.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\t\tchk_flg = 1\n\t\t\t\tElse\n\t\t\t\t\tFuncdm.MoveTo 591, 328 : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 200\n\t\t\t\t\tFuncdm.MoveTo 10, 500 : Delay 100\n\t\t\t\tEnd If\n\t\t\tWend\n\t\t\tDelay 200\n\t\t\t\n\t\t\t' 3. Receiver 點擊執行交換 (PDE_Y1.bmp)\n\t\t\tstepTime = GetTickCount()\n\t\t\tWhile chk_flg = 1 And (GetTickCount() - stepTime < 15000)\n\t\t\t\tdm_ret = Funcdm.FindPic(625, 305, 660, 340, \"PDE_Y1.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\t\tchk_flg = 2\n\t\t\t\tElse\n\t\t\t\t\tFuncdm.MoveTo 642, 328 : Delay 100\n\t\t\t\t\tCall TDdmleft() : Delay 200\n\t\t\t\t\tFuncdm.MoveTo 10, 500 : Delay 100\n\t\t\t\tEnd If\n\t\t\tWend\n\t\t\t\n\t\t\tIf chk_flg = 2 Then\n\t\t\t\tproc = 5\n\t\t\tElse\n\t\t\t\tTracePrint \"【步驟4失敗】Receiver 動作超時，退回步驟 1\"\n\t\t\t\tDelay 300\n\t\t\t\tproc = 1\n\t\t\tEnd If\n\t\tEnd If\n\t\t\n\t\t' -------------------------------------------------------------------------\n\t\t' 步驟 5：【發起方最後執行，交易完成】\n\t\t' Sender 按下最後的「執行交換」，雙方道具落地，流程圓滿結束\n\t\t' -------------------------------------------------------------------------\n\t\tIf proc = 5 Then\n\t\t\tSet Funcdm = DmArr(Sender)\n\t\t\tdm_ret = Funcdm.FindPic(625, 305, 660, 340, \"PDE_Y.bmp\", \"000000\", 0.9, 0, xdm, ydm) : Delay 100\n\t\t\tIf xdm > 0 And ydm > 0 Then\n\t\t\t\tFuncdm.MoveTo 642, 328 : Delay 200\n\t\t\t\tCall TDdmleft() : Delay 200\n\t\t\t\tFuncdm.MoveTo 10, 500 : Delay 200\n\t\t\tEnd If\n\t\t\tTracePrint \"【交易成功】Sender 與 Receiver 已順利完成交換！\"\n\t\t\tproc = 6 ' 結束 While 循環\n\t\tEnd If\n\t\tDelay 200\n\tWend\nEnd Sub\n",
+    "mermaid": "flowchart TD\n    Start([開始 TradeSystem]) --> Guard{總時間 > 60 秒 ?}\n    Guard -- 是 --> Timeout([逾時強制中斷])\n    Guard -- 否 --> Step1[Step 1 Sender：清 ESC、找 Receiver 並發起交易]\n\n    Step1 --> Step2{Step 2 Receiver：看到請求且對象正確 ?}\n    Step2 -- 否 --> Reset1[按 ESC 視情況退回 Step 1]\n    Reset1 --> Guard\n    Step2 -- 是 --> Step3{Step 3 Sender：視窗已開、投放 Qty 並打勾 ?}\n\n    Step3 -- 否 --> Reset1\n    Step3 -- 是 --> Step4{Step 4 Receiver：回放物資、打勾並點亮執行鍵 ?}\n\n    Step4 -- 否 --> Reset1\n    Step4 -- 是 --> Step5[Step 5 Sender：點按執行鍵完成交易]\n    Step5 --> Done([交易完成結束])",
+    "updatedAt": "2026/12/24 14:52:05"
+  },
+  {
+    "id": "fn_1795753172700",
+    "name": "TradeRecv(ItemList)",
+    "version": "v1.0",
+    "tags": [
+      "交易系統",
+      "抽印信"
+    ],
+    "desc": "交易系統 - 回放",
+    "params": [
+      {
+        "key": "ItemList",
+        "val": "全域, 圖字串, 投放的物品, 可用 | 隔開多圖"
+      },
+      {
+        "key": "Funcdm",
+        "val": "全域, 單線大漠物件"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "chk_flg",
+        "val": "有沒有找到物品的指標"
+      },
+      {
+        "key": "loop_cnt",
+        "val": "最多15次不多了, 避免交易區10格滿"
+      }
+    ],
+    "code": "Sub TradeRecv(ItemList)\nDim chk_flg, loop_cnt\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\n\tchk_flg = 1\n\tloop_cnt = 0\n\tWhile chk_flg = 1 and loop_cnt < 15\n\t\t'檢查列表內的東西, 有就丟, 直到檢查不到為止\n\t\tdm_ret = Funcdm.FindPic(661, 74, 796, 340, ItemList, \"000000\", 0.9, 0, xdm, ydm)\n\t\tIf xdm > 0 and ydm > 0 Then \n\t\t\txdm = xdm + 15 : ydm = ydm + 15\n\t\t\tFuncdm.MoveTo xdm, ydm : Delay 100\t'定位\n\t\t\tCall TDdmleft() : Delay 150\t\t\t'拿取\n\t\t\tFuncdm.MoveTo 640, 285 : Delay 100\t'移動到交易欄任意空白點\n\t\t\tCall TDdmleft() : Delay 150\t\t\t'放下\n\t\t\tCall TDdmkey(13) : Delay 300\t\t'數量超過 1 時，直接按 Enter(13) 跳過數量詢問確認框\n\t\t\tloop_cnt = loop_cnt + 1\n\t\tElse \n\t\t\tchk_flg = 0\t' 找到空倉跳出迴圈\n\t\tEnd If\n\t\tDelay 100\n\tWend\n\tTracePrint \"【回放終了】已經到底部了\"\nEnd Sub",
+    "mermaid": "flowchart TD\n    Start([開始 TradeRecv]) --> Init[chk_flg = 1, loop_cnt = 0]\n    Init --> Cond{chk_flg = 1 且 loop_cnt < 15 ?}\n    \n    Cond -- 是 --> Find[搜尋背包 ItemList]\n    Find --> Found{有找到 ?}\n    \n    Found -- 是 --> Put[拖曳至交易欄並按 Enter，loop_cnt + 1]\n    Put --> Cond\n    \n    Found -- 否 --> Stop[chk_flg = 0]\n    Stop --> Cond\n    \n    Cond -- 否 --> End([輸出回放終了並結束])",
+    "updatedAt": "2026/12/23 16:16:19"
+  },
+  {
+    "id": "fn_1795750592432",
+    "name": "*TradeSend(Qty, Rlist, Llist)",
+    "version": "v1.0",
+    "tags": [
+      "交易系統",
+      "抽印信"
+    ],
+    "desc": "交易系統 - 投放\nRlist, Llist 可用抓圖64 大圖配小圖, 或是小圖配小圖",
+    "params": [
+      {
+        "key": "Qty",
+        "val": "全域, 交易數量, TradeGive 傳送數量"
+      },
+      {
+        "key": "Rlist",
+        "val": "全域, 圖字串, 投放的物品, 可用 | 隔開多圖, 多物品投放勿參考返回值"
+      },
+      {
+        "key": "Llist",
+        "val": "全域, 圖字串, 確認投放的物品,  可用 | 隔開多圖"
+      },
+      {
+        "key": "Funcdm",
+        "val": "全域, 單線大漠物件"
+      }
+    ],
+    "returns": [
+      {
+        "key": "TradeGive",
+        "val": "1: 投放成功, 0:投放失敗, 多物品投放勿參考"
+      }
+    ],
+    "vars": [],
+    "code": "Function TradeSend(Qty, Rlist, Llist)\nDim x1, y1, x2, y2\nDim row, col, cnt, k\n'dm_ret, xdm, ydm 在單一線程專用函數為全域變數\n\n\t' 1. 交易設定的數量\n\tFor k = 1 To Qty\n\t\tdm_ret = Funcdm.FindPic(661, 74, 796, 340, Rlist, \"000000\", 0.9, 0, xdm, ydm)\t'Alt-G 交易背包區域\n\t\tIf xdm > 0 and ydm > 0 Then \n\t\t\txdm = xdm + 15 : ydm = ydm + 15\n\t\t\tFuncdm.MoveTo xdm, ydm : Delay 100\t'定位\n\t\t\tCall TDdmleft() : Delay 150\t\t\t'拿取\n\t\t\tFuncdm.MoveTo 640, 285 : Delay 100\t'Alt-G 到交易欄任意空白點\n\t\t\tCall TDdmleft() : Delay 150\t\t\t'放下\n\t\t\tCall TDdmkey(13) : Delay 300\t\t'數量超過 1 時，直接按 Enter(13) 跳過數量詢問確認框\n\t\tEnd If\n\tNext\n\n\tFuncdm.MoveTo 10, 500 : Delay 100 ' 移動到交易欄任意空白點\n\n\t' 2. 校對交易欄 2 row * 5 col (10格) 內部的物資數量\n\trow = 0\n\tcol = 0\n\tcnt = 0\t\n\tWhile row < 2\n\t\tWhile col < 5\n\t\t\t' 精準切出每一格的小雷達區域\n\t\t\tx1 = 491 + col * 33\n\t\t\ty1 = 237 + row * 33\n\t\t\tx2 = 491 + col * 33 + 33\n\t\t\ty2 = 237 + row * 33 + 33\n\t\t\tdm_ret = Funcdm.FindPic(x1, y1, x2, y2, Llist, \"000000\", 0.8, 0, xdm, ydm)\n\t\t\tIf xdm > 0 and ydm > 0 Then \n\t\t\t\tcnt = cnt + 1\n\t\t\tEnd If\n\t\t\tcol = col + 1\n\t\t\tDelay 100\n\t\tWend\n\t\tcol = 0\n\t\trow = row + 1\n\tWend\n\t\n\t' 3. 驗證最終丟上去的數量跟當初主程式要的是否完全一致\n\tIf cnt = Qty Then \n\t\tTracePrint \"【投放成功】交易欄物資數量驗證正確，共: \" & cnt & \" 格印信\"\n\t\tTradeSend = 1\n\tElse\n\t\tTracePrint \"【投放失敗】預期投放: \" & Qty & \" 格，但實際交易欄偵測到: \" & cnt & \" 格！\"\n\t\tTradeSend = 0\n\tEnd If\nEnd Function\n",
+    "mermaid": "flowchart TD\n    Start([開始 TradeSend]) --> PutLoop[迴圈投放 Qty 次：找背包物資 -> 拖曳至交易欄 -> 按 Enter]\n    PutLoop --> MoveAway[移動游標至空白點避開干擾]\n    MoveAway --> ScanGrid[逐格掃描交易欄 2x5 共 10 格，統計符合格子數 cnt]\n    ScanGrid --> CheckCnt{cnt = Qty ?}\n    \n    CheckCnt -- 是 --> Ok[回傳 1：投放成功]\n    CheckCnt -- 否 --> Fail[回傳 0：投放失敗]\n    \n    Ok --> End([結束])\n    Fail --> End",
+    "updatedAt": "2026/12/23 16:06:26"
+  },
+  {
+    "id": "fn_1795745475965",
+    "name": "TDLocate(LocatePic, xa, ya)",
+    "version": "v1.0",
+    "tags": [
+      "跑定位"
+    ],
+    "desc": "全畫面搜尋定位後跑到定點",
+    "params": [
+      {
+        "key": "LocatePic",
+        "val": "定位圖字串, 可用 | 區隔多圖, 建議用單張圖"
+      },
+      {
+        "key": "xa",
+        "val": "找到定位圖零點後 + xa"
+      },
+      {
+        "key": "ya",
+        "val": "找到定位圖零點後 + ya"
+      }
+    ],
+    "returns": [],
+    "vars": [],
+    "code": "Sub TDLocate(LocatePic, xa, ya)\nDim ret_dm, pos, Fxdm, Fydm\n\n\tFuncdm.MoveTo 40, 540 : Delay 100\n\tret_dm = Funcdm.FindPicE(20, 20, 780, 480, LocatePic, \"000000\", 0.9, 0) : Delay 100\n\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\tIf Fxdm > 0 and Fydm > 0 Then\n\t\tFxdm = Fxdm + xa : Fydm = Fydm + ya\n\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\tCall TDdmleft() : Delay 2000\n\t\tFuncdm.MoveTo 10, 10 : Delay 100\n\tEnd If\nEnd Sub",
+    "mermaid": "",
+    "updatedAt": "2026/12/10 08:35:39"
+  },
+  {
+    "id": "fn_1795745246530",
+    "name": "TDLocateW(LocatePic, xa, ya)",
+    "version": "v1.0",
+    "tags": [
+      "跑定位"
+    ],
+    "desc": "打開ALT-W 搜尋定位後跑到定點",
+    "params": [
+      {
+        "key": "LocatePic",
+        "val": "定位圖字串, 可用 | 區隔多圖, 建議用單張圖"
+      },
+      {
+        "key": "xa",
+        "val": "找到定位圖零點後 + xa"
+      },
+      {
+        "key": "ya",
+        "val": "找到定位圖零點後 + ya"
+      }
+    ],
+    "returns": [],
+    "vars": [],
+    "code": "Sub TDLocateW(LocatePic, xa, ya)\nDim ret_dm, pos, Fxdm, Fydm\n\n\tCall TDdmkey(27) : Delay 150\n\tCall TDdmkeycomb(18, 87) : \tDelay 800\n\tFuncdm.MoveTo 40, 540 : Delay 100\n\tret_dm = Funcdm.FindPicE(489, 94, 789, 255, LocatePic, \"000000\", 0.9, 0) : Delay 100\n\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\tIf Fxdm > 0 and Fydm > 0 Then\n\t\tFxdm = Fxdm + xa : Fydm = Fydm + ya\n\t\tFuncdm.MoveTo Fxdm, Fydm : Delay 100\n\t\tCall TDdmleft() : Delay 2000\n\t\tFuncdm.MoveTo 10, 10 : Delay 100\n\tEnd If\nEnd Sub",
+    "mermaid": "",
+    "updatedAt": "2026/12/10 16:57:21"
+  },
+  {
+    "id": "fn_1795742846990",
+    "name": "TDInputQty(TxtQty)",
+    "version": "v1.1",
+    "tags": [
+      "基礎IO"
+    ],
+    "desc": "輸入文字型態數字\nCStr => 數字轉字串\nCInt => 字串轉數字",
+    "params": [
+      {
+        "key": "TxtQty",
+        "val": "數字字串, 整數"
+      }
+    ],
+    "returns": [],
+    "vars": [
+      {
+        "key": "currentChar",
+        "val": "逐步分離出來的數字字元"
+      }
+    ],
+    "code": "Sub TDInputQty(TxtQty)\n\tDim x, y, currentChar\n\tCall TDdmkey(8) : Delay 100\n\tCall TDdmkey(8) : Delay 100\n\tCall TDdmkey(8) : Delay 100\n\tFor x = 1 To Len(TxtQty)\n\t\tcurrentChar = Mid(TxtQty, x, 1)\n\t\ty = CInt(currentChar) + 48\n\t\tCall TDdmkey(y) : Delay 50\n\tNext\n\tDelay 150\nEnd Sub",
+    "mermaid": "",
+    "updatedAt": "2026/12/18 11:51:25"
+  },
+  {
+    "id": "fn_1795662071762",
+    "name": "*TDCheckPocket(ChkPhoto)",
+    "version": "v1.0",
+    "tags": [
+      "檢查",
+      "抽印信"
+    ],
+    "desc": "檢查包包內的物品格數或是剩餘空間格數\n",
+    "params": [
+      {
+        "key": "ChkPhoto",
+        "val": "String, 圖片名稱"
+      }
+    ],
+    "returns": [
+      {
+        "key": "TDCheckPocket",
+        "val": "ChkPhoto = 圖片名稱字串, 傳回該圖片的物品數量"
+      },
+      {
+        "key": "TDCheckPocket",
+        "val": "ChkPhoto = \"\", 傳回包包剩餘空間"
+      }
+    ],
+    "vars": [
+      {
+        "key": "cnt_flg",
+        "val": "包包物品數量"
+      },
+      {
+        "key": "item_cnt",
+        "val": "ChkPhoto 物品數量"
+      },
+      {
+        "key": "hit_empty",
+        "val": "搜尋到包包空白格"
+      },
+      {
+        "key": "is_at_end",
+        "val": "Scroll 拉到底了"
+      },
+      {
+        "key": "total_slots",
+        "val": "64格包包"
+      },
+      {
+        "key": "scroll_count",
+        "val": "檢查包包的時候下拉的次數(64格 8次)"
+      }
+    ],
+    "code": "Function TDCheckPocket(ChkPhoto)\nDim cnt_flg, item_cnt, total_slots\nDim row, col, x1, y1, x2, y2\nDim ret_dm, pos, Fxdm, Fydm\nDim retry, scroll_count, is_at_end, hit_empty\n\n\tTDCheckPocket = 0\n\tcnt_flg = 0\n\titem_cnt = 0\n\ttotal_slots = 64\n\thit_empty = False\n\tis_at_end = False\n\n\t' 1. 開啟 ALT-E 背包介面 (最多重試 3 次)\n\tretry = 0\n\tWhile retry < 3\n\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\tCall TDdmkey(27) : Delay 150\n\t\tCall TDdmkeycomb(18, 69) : Delay 400\n\n\t\tret_dm = Funcdm.FindPicE(480, 220, 590, 280, \"ALT_E.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 And Fydm > 0 Then\n\t\t\tretry = 3\n\t\tElse\n\t\t\tretry = retry + 1\n\t\tEnd If\n\t\tDelay 100\n\tWend\n\n\t' 2. 掃描初始畫面第 0 ~ 7 列 (共 32 格)\n\tFor row = 0 To 7\n\t\tFor col = 0 To 3\n\t\t\tx1 = 647 + col * 33\n\t\t\ty1 = 82 + row * 33\n\t\t\tx2 = x1 + 33\n\t\t\ty2 = y1 + 33\n\n\t\t\tret_dm = Funcdm.FindPicE(x1, y1, x2, y2, \"PocketEmpty.bmp\", \"000000\", 0.8, 0) : Delay 100\n\t\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 And Fydm > 0 Then\n\t\t\t\thit_empty = True\n\t\t\t\tExit For\n\t\t\tEnd If\n\n\t\t\titem_cnt = item_cnt + 1\n\n\t\t\tIf Len(ChkPhoto) > 0 Then\n\t\t\t\tret_dm = Funcdm.FindPicE(x1, y1, x2, y2, ChkPhoto, \"000000\", 0.8, 0) : Delay 100\n\t\t\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\tIf Fxdm > 0 And Fydm > 0 Then\n\t\t\t\t\tcnt_flg = cnt_flg + 1\n\t\t\t\tEnd If\n\t\t\tEnd If\n\t\t\tDelay 20\n\t\tNext\n\n\t\tIf hit_empty Then Exit For\n\tNext\n\n\t' 3. 若前 32 格沒遇到空格，代表物品 >= 32，準備往下捲動\n\tIf Not hit_empty Then\n\t\tFuncdm.MoveTo 700, 250 : Delay 50\n\t\tCall TDdmkey(40) : Delay 200\n\t\tFuncdm.MoveTo 10, 500 : Delay 50\n\n\t\t' 剛好 32 個物品時，下拉後會看到 PocketTop.bmp 停在上層\n\t\tret_dm = Funcdm.FindPicE(780, 90, 798, 108, \"PocketTop.bmp\", \"000000\", 0.8, 0) : Delay 100\n\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Not (Fxdm > 0 And Fydm > 0) Then\n\t\t\t' 物品 > 32，最多還可能有 8 列 (第 33 ~ 64 格)\n\t\t\tFor scroll_count = 1 To 8\n\t\t\t\t' 檢查是否已到包包底部\n\t\t\t\tret_dm = Funcdm.FindPicE(778, 315, 797, 335, \"PocketEnd.bmp\", \"000000\", 0.8, 0) : Delay 100\n\t\t\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\tIf Fxdm > 0 And Fydm > 0 Then\n\t\t\t\t\tis_at_end = True\n\t\t\t\tEnd If\n\n\t\t\t\t' 每次捲動後，新露出的格子都在最底列 row = 7\n\t\t\t\trow = 7\n\t\t\t\tFor col = 0 To 3\n\t\t\t\t\tx1 = 647 + col * 33\n\t\t\t\t\ty1 = 82 + row * 33\n\t\t\t\t\tx2 = x1 + 33\n\t\t\t\t\ty2 = y1 + 33\n\n\t\t\t\t\tret_dm = Funcdm.FindPicE(x1, y1, x2, y2, \"PocketEmpty.bmp\", \"000000\", 0.8, 0) : Delay 100\n\t\t\t\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\t\tIf Fxdm > 0 And Fydm > 0 Then\n\t\t\t\t\t\thit_empty = True\n\t\t\t\t\t\tExit For\n\t\t\t\t\tEnd If\n\n\t\t\t\t\titem_cnt = item_cnt + 1\n\n\t\t\t\t\tIf Len(ChkPhoto) > 0 Then\n\t\t\t\t\t\tret_dm = Funcdm.FindPicE(x1, y1, x2, y2, ChkPhoto, \"000000\", 0.8, 0) : Delay 100\n\t\t\t\t\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\t\t\t\tIf Fxdm > 0 And Fydm > 0 Then\n\t\t\t\t\t\t\tcnt_flg = cnt_flg + 1\n\t\t\t\t\t\tEnd If\n\t\t\t\t\tEnd If\n\t\t\t\t\tDelay 20\n\t\t\t\tNext\n\n\t\t\t\t' 遇到空格，或已經掃完到底部列，就結束捲動\n\t\t\t\tIf hit_empty Or is_at_end Then Exit For\n\n\t\t\t\t' 還沒到底部且未滿 64 格，再往下捲一列\n\t\t\t\tIf item_cnt < total_slots Then\n\t\t\t\t\tFuncdm.MoveTo 700, 250 : Delay 50\n\t\t\t\t\tCall TDdmkey(40) : Delay 150\n\t\t\t\t\tFuncdm.MoveTo 10, 500 : Delay 50\n\t\t\t\tEnd If\n\t\t\tNext\n\t\tEnd If\n\tEnd If\n\n\t' 4. 回傳結果並關閉背包\n\tIf Len(ChkPhoto) > 0 Then\n\t\tTDCheckPocket = cnt_flg\n\t\tTracePrint \"【背包檢查結束】特定物品數量為: \" & cnt_flg\n\tElse\n\t\tTDCheckPocket = total_slots - item_cnt\n\t\tTracePrint \"【背包檢查結束】剩餘總空格數為: \" & (total_slots - item_cnt)\n\tEnd If\n\n\tCall TDdmkey(27) : Delay 300\nEnd Function",
+    "mermaid": "flowchart TD\n    Start([開始 TDCheckPocket ChkPhoto]) --> OpenBag[按 ESC 並按 ALT+E 開啟背包<br/>最多重試 3 次確認 ALT_E.bmp]\n    OpenBag --> Init[初始化 item_cnt = 0, cnt_flg = 0<br/>hit_empty = False, is_at_end = False]\n    Init --> ScanInit[掃描初始畫面 row = 0..7, col = 0..3<br/>每格先驗 PocketEmpty.bmp]\n\n    ScanInit --> HitEmpty1{遇到 PocketEmpty.bmp?}\n    HitEmpty1 -- 是 --> CloseAndReturn\n    HitEmpty1 -- 否 --> CountInit[item_cnt + 1<br/>若有 ChkPhoto 則比對並 cnt_flg + 1]\n    CountInit --> ScanInit\n\n    ScanInit -. 32 格全滿且無空格 .-> FirstScroll[按方向鍵下 40 往下移 1 列]\n    FirstScroll --> CheckTop{找到 PocketTop.bmp?<br/>剛好 32 個且拉不動}\n    CheckTop -- 是 --> CloseAndReturn\n    CheckTop -- 否 --> LoopInit[進入捲動迴圈 scroll_count = 1..8]\n\n    LoopInit --> CheckEnd{找到 PocketEnd.bmp?}\n    CheckEnd -- 是 --> SetEnd[is_at_end = True] --> ScanRow7\n    CheckEnd -- 否 --> ScanRow7[掃描最底列 row = 7, col = 0..3<br/>每格先驗 PocketEmpty.bmp]\n\n    ScanRow7 --> HitEmpty2{遇到 PocketEmpty.bmp?}\n    HitEmpty2 -- 是 --> SetEmpty[hit_empty = True] --> CheckStop\n    HitEmpty2 -- 否 --> CountRow7[item_cnt + 1<br/>若有 ChkPhoto 則比對並 cnt_flg + 1]\n    CountRow7 --> Row7Done{col 0..3 皆掃完?}\n    Row7Done -- 否 --> ScanRow7\n    Row7Done -- 是 --> CheckStop{hit_empty 或 is_at_end?}\n\n    CheckStop -- 是 --> CloseAndReturn\n    CheckStop -- 否 --> CheckMax64{item_cnt < 64 且<br/>scroll_count < 8?}\n    CheckMax64 -- 否 --> CloseAndReturn\n    CheckMax64 -- 是 --> NextScroll[按方向鍵下 40 往下移 1 列] --> LoopInit\n\n    subgraph CloseAndReturn [結束與回傳]\n        direction TB\n        CloseBag[按 ESC 27 關閉背包視窗] --> CheckMode{Len ChkPhoto > 0?}\n        CheckMode -- 是 --> RetItem([回傳 cnt_flg 特定物品數])\n        CheckMode -- 否 --> RetEmpty([回傳 64 - item_cnt 剩餘空格])\n    end",
+    "updatedAt": "2026/12/10 09:51:04"
+  },
+  {
+    "id": "fn_1795657111110",
+    "name": "基礎IO",
+    "version": "v1.1",
+    "tags": [
+      "基礎IO"
+    ],
+    "desc": "TDdmkey(dm_key): 按一下按鍵 dm_key\nTDdmleft(): 滑鼠左鍵 Left click\nTDdmright(): 滑鼠右鍵 Right click\nTDdmkeycomb(funckey, keyfunc): 組合鍵 ALT-T, ALT-X..",
+    "params": [
+      {
+        "key": "dmkey",
+        "val": "按鍵掃描碼"
+      },
+      {
+        "key": "funckey",
+        "val": "組合鍵前碼: ALT, Shift, Ctrl..等控制碼"
+      },
+      {
+        "key": "keyfunc",
+        "val": "組合鍵尾碼"
+      }
+    ],
+    "returns": [],
+    "vars": [],
+    "code": "Sub TDdmkey(dm_key)\n\tFuncdm.KeyDown dm_key\n\tDelay 50\n\tFuncdm.KeyUp dm_key\nEnd Sub\n\nSub TDdmleft()\n\tFuncdm.LeftDown\n\tDelay 100\n\tFuncdm.LeftUp\nEnd Sub\n\nSub TDdmright()\n\tFuncdm.RightDown\n\tDelay 100\n\tFuncdm.RightUp\nEnd Sub\n\nSub TDdmkeycomb(funckey, keyfunc)\n\tFuncdm.KeyDown funckey\n\tDelay 200\n\tFuncdm.KeyDown keyfunc\n\tDelay 150\n\tFuncdm.KeyUp keyfunc\n\tDelay 100\n\tFuncdm.KeyUp funckey\n\tDelay 100\nEnd Sub\n",
+    "mermaid": "",
+    "updatedAt": "2026/12/24 17:25:29"
+  },
+  {
+    "id": "fn_1795574356866",
+    "name": "*TDCheckMoney(GoldLocate)",
+    "version": "v1.1",
+    "tags": [
+      "檢查",
+      "掛機相關",
+      "抽印信"
+    ],
+    "desc": "檢查身上的金錢\n檢查買賣物品時動態金錢變化\n問題: 找圖, 找文字, 後面delay 要注意, 如果是大量圖片/文字, 後面100ms 加總起要等很久",
+    "params": [
+      {
+        "key": "GoldLocate",
+        "val": "整數, 0=ALT-E(身上的金錢), 1=賣出介面左邊, 2=賣出介面右邊"
+      }
+    ],
+    "returns": [
+      {
+        "key": "TDCheckMoney",
+        "val": "傳回查詢到的整數 0 - 50 萬之間"
+      }
+    ],
+    "vars": [
+      {
+        "key": "MoneyArr(49)",
+        "val": "0 - 50 萬 身上最大錢數"
+      }
+    ],
+    "code": "Function TDCheckMoney(GoldLocate)\nDim k, X1, X2, Y1, Y2, retry\nDim ret_dm, pos, Fxdm, Fydm\n'多線單線共用, 找圖不與全域變數共用, 自己定義\n\n\tSelect Case GoldLocate\n\t\tCase 0\t\n\t\t\tX1 = 490 : Y1 = 351 : X2 = 505 : Y2 = 364\n\t\tCase 1\n\t\t\tX1 = 62 : Y1 = 344 : X2 = 76 : Y2 = 357\n\t\tCase 2\n\t\t\tX1 = 185 : Y1 = 344 : X2 = 200 : Y2 = 358\n\tEnd Select\n\n\t'0 = ALT-E(身上的金錢)\n\tIf GoldLocate = 0 Then \n\t\tretry = 0\n\t\tWhile retry < 3\n\t\t\tFuncdm.MoveTo 40, 540 : Delay 100\n\t\t\tCall TDdmkey(27) : Delay 150\n\t\t\tCall TDdmkeycomb(18, 69) : Delay 400\n\t\t\tret_dm = Funcdm.FindPicE(480, 220, 590, 280, \"ALT_E.bmp\", \"000000\", 0.9, 0) : Delay 100\n\t\t\tpos = Split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\t\tIf Fxdm > 0 And Fydm > 0 Then\n\t\t\t\tretry = 3\n\t\t\tElse\n\t\t\t\tretry = retry + 1\n\t\t\tEnd If\n\t\t\tDelay 100\n\t\tWend\n\tEnd If\n\t\n\tTDCheckMoney = 51\t'錯找, 漏找, 先搪塞過去, 等待下一輪\n\tFor k = 50 To 1 Step -1 \n\t\tret_dm = Funcdm.FindStrE(X1, Y1, X2, Y2, Cstr(k), \"FFFFFF-000000\", 0.95) : Delay 20\n\t\tpos = split(ret_dm, \"|\") : Fxdm = CInt(pos(1)) : Fydm = CInt(pos(2))\n\t\tIf Fxdm > 0 AND Fydm > 0 Then \n\t\t\tTDCheckMoney = k\n\t\t\t'TracePrint \"【TDCheckMoney】身上有\" & k & \"萬\"\n\t\t\tExit For \n\t\tEnd If\n\tNext\n\t'開ALT-E才需要關閉\n\tif GoldLocate = 0 Then\n\t\tCall TDdmkey(27) : Delay 500\n\tEnd If\nEnd Function\n",
+    "mermaid": "graph TD\n    Start([開始: TDCheckMoney]) --> SelLoc{\"判斷 GoldLocate 位置\"}\n    \n    SelLoc -- \"0\" --> Set0[\"設定區域:找包包金錢<br> X1=490, Y1=351, X2=505, Y2=364\"]\n    SelLoc -- \"1\" --> Set1[\"設定區域:交易左框<br> X1=62, Y1=344, X2=76, Y2=357\"]\n    SelLoc -- \"2\" --> Set2[\"設定區域:交易右框<br> X1=185, Y1=344, X2=200, Y2=358\"]\n    \n    Set0 --> TryALTE[\"嘗試三次打開ALT-E\"]\n\n    TryALTE --> InitRet[\"預設回傳 TDCheckMoney = 0<br/>迴圈 k = 50 遞減至 1\"]\n    Set1 --> InitRet\n    Set2 --> InitRet\n    \n    InitRet --> FindStr[\"在 (X1,Y1)-(X2,Y2) 找字 MoneyArr(k-1)\"]\n    FindStr --> ChkStr{\"找到數字 ?<br/>(Fxdm > 0 且 Fydm > 0)\"}\n    ChkStr -- \"是\" --> SetVal[\"TDCheckMoney = k<br/>跳出迴圈 (Exit For)\"]\n    ChkStr -- \"否\" --> NextK{\"還有下一個 k ?<br/>(k >= 1)\"}\n    NextK -- \"是\" --> FindStr\n    NextK -- \"否\" --> EndNode([結束並回傳 TDCheckMoney])\n    SetVal --> EndNode",
+    "updatedAt": "2026/12/23 13:39:35"
+  }
+]

@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeTidy Web - 函數資產與流程圖管理</title>
+    <!-- 優先載入本地 mermaid.min.js 以支援完全離線與 Win7 環境 -->
+    <script src="./mermaid.min.js" onerror="window.mermaidLoadFailed=true;"></script>
+    <style>
+        @font-face {
+            font-family: 'JetBrainsMonoCustom';
+            src: url('./JetBrainsMono-Medium.ttf') format('truetype');
+            font-weight: normal;
+            font-style: normal;
+            font-display: swap;
+        }
+
+        :root {
+            --bg-main: #1e1e1e;
+            --bg-sidebar: #252526;
+            --bg-panel: #2d2d30;
+            --bg-input: #3c3c3c;
+            --border-color: #3e3e42;
+            --text-main: #e0e0e0;
+            --text-muted: #9e9e9e;
+            --text-label: #64b5f6; /* 固定介面文字/標籤藍色，區分使用者輸入內容 */
+            --accent: #007acc;
+            --accent-hover: #005f9e;
+            --danger: #d9534f;
+            --danger-hover: #c9302c;
+            --success: #28a745;
+            --success-hover: #218838;
+            --warning: #d9822b;
+            --warning-hover: #b86b1e;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'JetBrainsMonoCustom', 'Consolas', 'Microsoft JhengHei', monospace;
+            font-size: 8pt;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 標題規範：12pt 粗體，固定介面標題使用藍色 */
+        h1, h2, h3, .section-title {
+            font-size: 12pt;
+            font-weight: bold;
+            margin: 0;
+            color: var(--text-label);
+        }
+
+        /* 固定介面文字/標籤使用藍色 */
+        .ui-fixed-text, label.field-label, th, .sidebar-header span:last-child {
+            color: var(--text-label);
+        }
+
+        /* 左側邊欄 */
+        #sidebar {
+            width: 440px;
+            min-width: 240px;
+            background-color: var(--bg-sidebar);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .sidebar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        input[type="text"], select, textarea {
+            background-color: var(--bg-input);
+            color: var(--text-main); /* 使用者輸入內容維持淺色亮白，與藍色固定文字區隔 */
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 5px 8px;
+            width: 100%;
+            outline: none;
+        }
+
+        input[type="text"]:focus, select:focus, textarea:focus {
+            border-color: var(--accent);
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        button {
+            background-color: var(--bg-panel);
+            color: var(--text-label);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 5px 8px;
+            cursor: pointer;
+            transition: background-color 0.15s;
+            white-space: nowrap;
+        }
+
+        button:hover {
+            background-color: #3e3e42;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        button.primary, button.success, button.warning, button.danger, button.info, button.secondary {
+            color: #ffffff;
+        }
+
+        button.secondary {
+            background-color: #4a4a52;
+            border-color: #5c5c66;
+        }
+
+        button.secondary:hover:not(:disabled) {
+            background-color: #5a5a64;
+        }
+
+        button.primary {
+            background-color: var(--accent);
+            border-color: var(--accent);
+        }
+
+        button.primary:hover:not(:disabled) {
+            background-color: var(--accent-hover);
+        }
+
+        button.success {
+            background-color: var(--success);
+            border-color: var(--success);
+        }
+
+        button.success:hover:not(:disabled) {
+            background-color: var(--success-hover);
+        }
+
+        button.warning {
+            background-color: var(--warning);
+            border-color: var(--warning);
+        }
+
+        button.warning:hover:not(:disabled) {
+            background-color: var(--warning-hover);
+        }
+
+        button.danger {
+            background-color: var(--danger);
+            border-color: var(--danger);
+        }
+
+        button.danger:hover:not(:disabled) {
+            background-color: var(--danger-hover);
+        }
+
+        button.info {
+            background-color: #17a2b8;
+            border-color: #17a2b8;
+        }
+
+        button.info:hover:not(:disabled) {
+            background-color: #138496;
+        }
+
+        /* 樹狀縮合清單容器 */
+        #func-list {
+            flex: 1;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background-color: var(--bg-main);
+            padding: 4px;
+        }
+
+        details.tag-group {
+            margin-bottom: 4px;
+            border-radius: 4px;
+            background-color: #232325;
+            border: 1px solid #333337;
+        }
+
+        details.tag-group > summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 6px 8px;
+            font-weight: bold;
+            color: var(--text-label);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+        }
+
+        details.tag-group > summary::-webkit-details-marker {
+            display: none;
+        }
+
+        details.tag-group > summary:hover {
+            background-color: var(--bg-panel);
+        }
+
+        .tree-children {
+            padding: 2px 0 4px 12px;
+            border-left: 1px solid #45454a;
+            margin-left: 10px;
+        }
+
+        .func-item {
+            padding: 5px 8px;
+            margin: 2px 4px 2px 0;
+            border-radius: 3px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--text-main);
+        }
+
+        .func-item:hover {
+            background-color: var(--bg-panel);
+        }
+
+        .func-item.active {
+            background-color: var(--accent);
+            color: #ffffff;
+        }
+
+        .func-item-ver {
+            color: var(--text-muted);
+            margin-left: 6px;
+        }
+
+        .func-item.active .func-item-ver {
+            color: #e0e0e0;
+        }
+
+        /* 右側主工作區 */
+        #main-area {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 14px 20px;
+            gap: 14px;
+        }
+
+        .top-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            background-color: var(--bg-panel);
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        #file-status-badge {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 4px 8px;
+            color: #f4a261;
+            font-size: 11pt;
+        }
+
+        .card {
+            background-color: var(--bg-sidebar);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 6px;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 10px;
+        }
+
+        .field-label {
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        /* 動態表格樣式 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 5px 8px;
+            text-align: left;
+        }
+
+        th {
+            background-color: var(--bg-panel);
+        }
+
+        td input {
+            border: none;
+            background: transparent;
+            padding: 3px 4px;
+            width: 100%;
+        }
+
+        td input:focus {
+            background-color: var(--bg-input);
+        }
+
+        .col-action {
+            width: 56px;
+            text-align: center;
+        }
+
+        /* 程式碼編輯區：支援真正的 \t Tab 字元並以 4 格寬度顯示 */
+        #code-editor {
+            min-height: 600px;
+            resize: vertical;
+            line-height: 1.5;
+            -moz-tab-size: 4;
+            tab-size: 4;
+            white-space: pre;
+            overflow-x: auto;
+        }
+
+        /* Mermaid 區域：上下垂直堆疊 */
+        .mermaid-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        #mermaid-code {
+            min-height: 400px;
+            resize: vertical;
+            line-height: 1.4;
+        }
+
+        #mermaid-preview {
+            background-color: #ffffff;
+            color: #000000;
+            border-radius: 4px;
+            padding: 14px;
+            min-height: 340px;
+            width: 100%;
+            overflow-x: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #mermaid-preview svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        #empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-label);
+            gap: 12px;
+            text-align: center;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Toast 提示 */
+        #toast {
+            position: fixed;
+            bottom: 18px;
+            right: 18px;
+            background-color: var(--success);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            opacity: 0;
+            transition: opacity 0.25s;
+            pointer-events: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 左側邊欄 -->
+    <div id="sidebar">
+        <div class="sidebar-header">
+            <span class="section-title">CodeTidy 函數庫</span>
+            <span id="db-count">0 筆</span>
+        </div>
+
+        <div class="control-group">
+            <input type="text" id="search-input" placeholder="搜尋標籤、函數名稱或解說..." oninput="renderList()">
+        </div>
+
+        <div class="btn-row">
+            <button class="secondary" onclick="collapseAllTree()">📁 收合</button>
+            <button class="primary" style="flex: 1;" onclick="createNewFunction()">➕ 新增</button>
+            <button class="warning" style="flex: 1;" onclick="duplicateCurrentFunction()">📑 複製到當前分類</button>
+            <button class="danger" onclick="deleteCurrentFunction()">❌ 刪除</button>
+            <button class="info" id="btn-export-all-txt" onclick="exportAllToTxt()">📄 導出txt</button>
+        </div>
+
+        <div id="func-list"></div>
+        <input type="file" id="file-import-fallback" accept=".json" class="hidden" onchange="importJsonFallback(event)">
+    </div>
+
+    <!-- 右側主工作區 -->
+    <div id="main-area">
+        <!-- 未選擇函數時的初始畫面（同樣提供綁定/儲存與狀態顯示） -->
+        <div id="empty-state">
+            <div class="section-title">尚未選擇函數</div>
+            <div id="file-status-badge-empty" style="background: var(--bg-panel); border: 1px solid var(--border-color); border-radius: 4px; padding: 6px 12px; color: #f4a261;">
+                模式：瀏覽器暫存 (尚未綁定實體檔)
+            </div>
+            <div class="btn-row">
+                <button class="warning" onclick="bindOrOpenLocalFile()">🔗 綁定/開啟本地檔</button>
+                <button class="success" onclick="saveAndExportDirect()">💾 儲存並寫入 JSON</button>
+            </div>
+            <div class="ui-fixed-text">1. 點擊「🔗 綁定/開啟本地檔」選擇同目錄下的 functions_db.json（若無則可先按「💾 儲存並寫入 JSON」直接建立）。</div>
+            <div class="ui-fixed-text">2. 或直接點擊左側「➕ 新增」開始編寫。</div>
+        </div>
+
+        <div id="editor-container" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
+            <!-- 頂部操作列 -->
+            <div class="top-toolbar">
+                <span class="section-title" id="header-func-title">函數編輯</span>
+                <div class="btn-row">
+                    <span id="file-status-badge">模式：瀏覽器暫存 (尚未綁定實體檔)</span>
+                    <button class="warning" onclick="bindOrOpenLocalFile()">🔗 綁定/開啟本地檔</button>
+                    <button class="success" onclick="saveAndExportDirect()">💾 儲存並寫入 JSON</button>
+                </div>
+            </div>
+
+            <!-- 1. 基本資訊 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="section-title">1. 基本資訊與功能解說</span>
+                    <span id="last-updated" class="ui-fixed-text"></span>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <label class="field-label">函數名稱:</label>
+                        <input type="text" id="inp-name" placeholder="例如: AAA">
+                    </div>
+                    <div>
+                        <label class="field-label">版本編號:</label>
+                        <input type="text" id="inp-version" placeholder="例如: v1.0">
+                    </div>
+                </div>
+                <div>
+                    <label class="field-label">標籤 Tags (多個請用逗號隔開，同標籤會縮合歸類):</label>
+                    <input type="text" id="inp-tags" placeholder="例如: 金幣檢查, 大漠">
+                </div>
+                <div>
+                    <label class="field-label">函數功能解說:</label>
+                    <textarea id="inp-desc" rows="4" placeholder="說明此函數的用途、呼叫時機與注意事項..."></textarea>
+                </div>
+            </div>
+
+            <!-- 2. 傳入參數 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="section-title">2. 傳入參數列表</span>
+                    <button onclick="addTableRow('tbl-params')">➕ 新增參數</button>
+                </div>
+                <table id="tbl-params">
+                    <thead>
+                        <tr>
+                            <th style="width: 30%;">參數名稱</th>
+                            <th>參數解說</th>
+                            <th class="col-action">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <!-- 3. 回傳值 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="section-title">3. 回傳值 (Return) 列表</span>
+                    <button onclick="addTableRow('tbl-returns')">➕ 新增回傳</button>
+                </div>
+                <table id="tbl-returns">
+                    <thead>
+                        <tr>
+                            <th style="width: 30%;">回傳值 / 型態</th>
+                            <th>回傳解說</th>
+                            <th class="col-action">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <!-- 4. 內部變數列表 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="section-title">4. 函數內部變數列表</span>
+                    <button onclick="addTableRow('tbl-vars')">➕ 新增變數</button>
+                </div>
+                <table id="tbl-vars">
+                    <thead>
+                        <tr>
+                            <th style="width: 30%;">變數名稱</th>
+                            <th>變數用途解說</th>
+                            <th class="col-action">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <!-- 5. 程式碼本體 -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="section-title">5. 程式碼本體 (支援真實 Tab 字元縮排)</span>
+                    <button class="primary" onclick="copyCodeToClipboard()">📋 複製代碼</button>
+                </div>
+                <textarea id="code-editor" placeholder="在此貼上您的 C 語言、Python 或按鍵精靈 Sub Function 程式碼..."></textarea>
+            </div>
+
+            <!-- 6. Mermaid 內部流程圖 (上下排版) -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="section-title">6. 函數運作流程圖 (Mermaid 語法)</span>
+                    <button onclick="renderMermaidDiagram()">🔄 重新繪製流程圖</button>
+                </div>
+                <div class="mermaid-stack">
+                    <div>
+                        <label class="field-label">Mermaid 流程語法 (可請 AI 生成後貼上):</label>
+                        <textarea id="mermaid-code" oninput="renderMermaidDiagram()" placeholder="graph TD&#10;    A[開始] --> B{條件判斷}&#10;    B -- 是 --> C[執行動作]&#10;    B -- 否 --> D[結束]"></textarea>
+                    </div>
+                    <div>
+                        <label class="field-label">即時流程圖預覽:</label>
+                        <div id="mermaid-preview">尚未輸入流程圖語法</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast">提示訊息</div>
+
+    <script>
+        const STORAGE_KEY = 'codetidy_web_functions_db';
+        let functionsDB = [];
+        let currentId = null;
+        let boundFileHandle = null;
+        let expandedTags = new Set(); // 記錄目前展開的標籤群組
+        let forceCollapseAll = false; // 一鍵收合樹狀清單旗標
+
+        // 初始化 Mermaid 引擎
+        if (typeof mermaid !== 'undefined' && !window.mermaidLoadFailed) {
+            mermaid.initialize({
+                startOnLoad: false,
+                theme: 'default',
+                flowchart: {
+                    useMaxWidth: false,
+                    htmlLabels: true,
+                    curve: 'basis'
+                }
+            });
+        }
+
+        // 啟動時先載入 localStorage，並嘗試自動讀取同目錄的 functions_db.json（若在 localhost/http 環境下）
+        window.onload = async function() {
+            const cached = localStorage.getItem(STORAGE_KEY);
+            if (cached) {
+                try {
+                    functionsDB = JSON.parse(cached);
+                } catch (e) {
+                    functionsDB = [];
+                }
+            }
+            renderList();
+            if (functionsDB.length > 0) {
+                selectFunction(functionsDB[0].id);
+            }
+            setupCodeEditorTab();
+            setupDragAndDrop();
+            setupShortcutKeys();
+
+            // 若透過 http/https 開啟，自動嘗試讀取同目錄下的 functions_db.json
+            if (location.protocol.startsWith('http')) {
+                try {
+                    const resp = await fetch('./functions_db.json', { cache: 'no-store' });
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        if (Array.isArray(data)) {
+                            functionsDB = data;
+                            syncToLocalStorage();
+                            renderList();
+                            if (functionsDB.length > 0) {
+                                selectFunction(functionsDB[0].id);
+                            }
+                            updateFileStatusBar('已自動載入同目錄：functions_db.json', false);
+                        }
+                    }
+                } catch (e) {
+                    // 忽略自動讀取失敗，維持瀏覽器暫存模式
+                }
+            }
+        };
+
+        function showToast(msg, isError = false, duration = 2800) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.style.backgroundColor = isError ? 'var(--danger)' : 'var(--success)';
+            toast.style.opacity = '1';
+            clearTimeout(toast._hideTimer);
+            toast._hideTimer = setTimeout(() => { toast.style.opacity = '0'; }, duration);
+        }
+
+        function updateFileStatusBar(text, isBound = false) {
+            const color = isBound ? '#70e000' : '#f4a261';
+            const badge1 = document.getElementById('file-status-badge');
+            const badge2 = document.getElementById('file-status-badge-empty');
+            if (badge1) {
+                badge1.textContent = text;
+                badge1.style.color = color;
+            }
+            if (badge2) {
+                badge2.textContent = text;
+                badge2.style.color = color;
+            }
+        }
+
+        function syncToLocalStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(functionsDB));
+            document.getElementById('db-count').textContent = functionsDB.length + ' 筆';
+        }
+
+        // 收合左側樹狀清單中所有分類
+        function collapseAllTree() {
+            expandedTags.clear();
+            forceCollapseAll = true;
+            renderList();
+            showToast('📁 已收合所有分類');
+        }
+
+        // 綁定或開啟本地 JSON 檔案，優先導向同目錄
+        async function bindOrOpenLocalFile() {
+            if ('showOpenFilePicker' in window) {
+                try {
+                    const [handle] = await window.showOpenFilePicker({
+                        id: 'codetidy_local_dir',
+                        startIn: 'desktop',
+                        types: [{
+                            description: 'JSON 函數資料庫',
+                            accept: { 'application/json': ['.json'] }
+                        }],
+                        multiple: false
+                    });
+                    boundFileHandle = handle;
+                    const file = await handle.getFile();
+                    const text = await file.text();
+                    parseAndLoadJsonText(text, handle.name);
+                } catch (err) {
+                    if (err.name !== 'AbortError') {
+                        showToast('開啟檔案失敗：' + err.message, true);
+                    }
+                }
+            } else {
+                document.getElementById('file-import-fallback').click();
+            }
+        }
+
+        function importJsonFallback(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                parseAndLoadJsonText(e.target.result, file.name);
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function parseAndLoadJsonText(text, fileName) {
+            try {
+                const imported = JSON.parse(text);
+                if (!Array.isArray(imported)) throw new Error('JSON 格式錯誤，必須為陣列');
+                functionsDB = imported;
+                currentId = null;
+                expandedTags.clear();
+                forceCollapseAll = false;
+                syncToLocalStorage();
+                renderList();
+                if (functionsDB.length > 0) {
+                    selectFunction(functionsDB[0].id);
+                } else {
+                    document.getElementById('editor-container').classList.add('hidden');
+                    document.getElementById('empty-state').classList.remove('hidden');
+                }
+                if (boundFileHandle) {
+                    updateFileStatusBar(`已綁定實體檔：${fileName} (直接覆寫模式)`, true);
+                    showToast(`🔗 已綁定 ${fileName}，之後按儲存將直接覆寫此檔！`);
+                } else {
+                    updateFileStatusBar(`已載入：${fileName} (相容下載模式)`, false);
+                    showToast(`📂 成功載入 ${functionsDB.length} 筆函數資料！`);
+                }
+            } catch (err) {
+                showToast('載入失敗：JSON 檔案格式不正確！', true);
+            }
+        }
+
+        // 儲存目前編輯內容，並直接寫入/匯出實體 JSON 檔案
+        async function saveAndExportDirect() {
+            if (currentId) {
+                saveCurrentFunctionToMemory();
+            }
+            const dataStr = JSON.stringify(functionsDB, null, 2);
+
+            if ('showSaveFilePicker' in window) {
+                try {
+                    if (!boundFileHandle) {
+                        boundFileHandle = await window.showSaveFilePicker({
+                            id: 'codetidy_local_dir',
+                            startIn: 'desktop',
+                            suggestedName: 'functions_db.json',
+                            types: [{
+                                description: 'JSON 函數資料庫',
+                                accept: { 'application/json': ['.json'] }
+                            }]
+                        });
+                    }
+                    const writable = await boundFileHandle.createWritable();
+                    await writable.write(dataStr);
+                    await writable.close();
+                    updateFileStatusBar(`已綁定實體檔：${boundFileHandle.name} (已同步寫入)`, true);
+                    showToast(`💾 儲存成功！已直接寫入 ${boundFileHandle.name}`);
+                    return;
+                } catch (err) {
+                    if (err.name === 'AbortError') return;
+                    boundFileHandle = null;
+                }
+            }
+
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'functions_db.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('💾 已儲存並觸發下載 functions_db.json！');
+        }
+
+        // 將所有 sub / function 合併匯出為單一檔案 function.txt
+        function exportAllToTxt() {
+            if (currentId) {
+                saveCurrentFunctionToMemory();
+            }
+            if (!Array.isArray(functionsDB) || functionsDB.length === 0) {
+                showToast('目前沒有任何函數可以導出！', true);
+                return;
+            }
+
+            const btn = document.getElementById('btn-export-all-txt');
+            const origText = btn.textContent;
+            btn.disabled = true;
+
+            try {
+                const blocks = functionsDB.map((fn) => {
+                    const fnName = (fn.name || '未命名函數').trim();
+                    const fnVer = (fn.version || '').trim();
+                    const headerLabel = fnVer ? `${fnName} (${fnVer})` : fnName;
+                    const separator = `' ==================================================`;
+                    const titleLine = `' ${headerLabel}`;
+                    const codeBody = (fn.code || '').replace(/\r\n/g, '\n');
+                    return `${separator}\n${titleLine}\n${separator}\n${codeBody}`;
+                });
+
+                const mergedText = blocks.join('\n\n\n') + '\n';
+                const blob = new Blob([mergedText], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'function.txt';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                showToast(`✅ 已導出單一檔案 function.txt（共 ${functionsDB.length} 筆）！`);
+            } catch (err) {
+                showToast('導出過程發生錯誤：' + err.message, true);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = origText;
+            }
+        }
+
+        // 依標籤縮合歸類，並在群組內依「函數名稱 + 版本編號」自然排序渲染樹狀結構
+        function renderList() {
+            const listEl = document.getElementById('func-list');
+            const keyword = document.getElementById('search-input').value.trim().toLowerCase();
+
+            listEl.innerHTML = '';
+            document.getElementById('db-count').textContent = functionsDB.length + ' 筆';
+
+            // 篩選符合搜尋條件的函數
+            const matchedFuncs = functionsDB.filter(fn => {
+                if (!keyword) return true;
+                const inName = fn.name && fn.name.toLowerCase().includes(keyword);
+                const inDesc = fn.desc && fn.desc.toLowerCase().includes(keyword);
+                const inTags = Array.isArray(fn.tags) && fn.tags.some(t => t.toLowerCase().includes(keyword));
+                return inName || inDesc || inTags;
+            });
+
+            // 依標籤分組（無標籤者歸入「未分類」）
+            const groupMap = new Map();
+            matchedFuncs.forEach(fn => {
+                const tagList = (Array.isArray(fn.tags) && fn.tags.length > 0)
+                    ? fn.tags.map(t => t.trim()).filter(Boolean)
+                    : ['未分類'];
+                const effectiveTags = tagList.length > 0 ? tagList : ['未分類'];
+
+                effectiveTags.forEach(tag => {
+                    if (!groupMap.has(tag)) {
+                        groupMap.set(tag, []);
+                    }
+                    groupMap.get(tag).push(fn);
+                });
+            });
+
+            // 標籤群組排序（未分類放最後）
+            const sortedTags = Array.from(groupMap.keys()).sort((a, b) => {
+                if (a === '未分類') return 1;
+                if (b === '未分類') return -1;
+                return a.localeCompare(b, 'zh-Hant', { numeric: true });
+            });
+
+            if (sortedTags.length === 0) {
+                const emptyDiv = document.createElement('div');
+                emptyDiv.className = 'ui-fixed-text';
+                emptyDiv.style.padding = '10px';
+                emptyDiv.textContent = '無符合的函數資料';
+                listEl.appendChild(emptyDiv);
+                return;
+            }
+
+            sortedTags.forEach(tag => {
+                const items = groupMap.get(tag).slice().sort((a, b) => {
+                    const labelA = `${a.name || ''} ${a.version || ''}`.trim();
+                    const labelB = `${b.name || ''} ${b.version || ''}`.trim();
+                    return labelA.localeCompare(labelB, 'zh-Hant', { numeric: true, sensitivity: 'base' });
+                });
+
+                const details = document.createElement('details');
+                details.className = 'tag-group';
+                const hasActive = items.some(item => item.id === currentId);
+                if (!forceCollapseAll && (keyword || expandedTags.has(tag) || hasActive)) {
+                    details.open = true;
+                    expandedTags.add(tag);
+                } else {
+                    details.open = false;
+                }
+
+                details.addEventListener('toggle', () => {
+                    if (details.open) {
+                        forceCollapseAll = false;
+                        expandedTags.add(tag);
+                    } else {
+                        expandedTags.delete(tag);
+                    }
+                });
+
+                const summary = document.createElement('summary');
+                const tagTitle = document.createElement('span');
+                tagTitle.textContent = (details.open ? '▼ ' : '▶ ') + tag;
+                details.addEventListener('toggle', () => {
+                    tagTitle.textContent = (details.open ? '▼ ' : '▶ ') + tag;
+                });
+
+                const countBadge = document.createElement('span');
+                countBadge.textContent = items.length;
+                countBadge.style.color = 'var(--text-muted)';
+
+                summary.appendChild(tagTitle);
+                summary.appendChild(countBadge);
+                details.appendChild(summary);
+
+                const childrenBox = document.createElement('div');
+                childrenBox.className = 'tree-children';
+
+                items.forEach(fn => {
+                    const div = document.createElement('div');
+                    div.className = 'func-item' + (fn.id === currentId ? ' active' : '');
+                    div.onclick = () => selectFunction(fn.id);
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.textContent = '└ ' + (fn.name || '未命名函數');
+                    nameSpan.style.overflow = 'hidden';
+                    nameSpan.style.textOverflow = 'ellipsis';
+
+                    const verSpan = document.createElement('span');
+                    verSpan.className = 'func-item-ver';
+                    verSpan.textContent = fn.version || 'v1.0';
+
+                    div.appendChild(nameSpan);
+                    div.appendChild(verSpan);
+                    childrenBox.appendChild(div);
+                });
+
+                details.appendChild(childrenBox);
+                listEl.appendChild(details);
+            });
+        }
+
+        function createNewFunction() {
+            if (currentId) {
+                saveCurrentFunctionToMemory();
+            }
+
+            const newId = 'fn_' + Date.now();
+            const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+            const newFn = {
+                id: newId,
+                name: 'New_Function_' + (functionsDB.length + 1),
+                version: 'v1.0',
+                tags: ['未分類'],
+                desc: '',
+                params: [{ key: '', val: '' }],
+                returns: [{ key: '', val: '' }],
+                vars: [{ key: '', val: '' }],
+                code: '',
+                mermaid: 'graph TD\n    A[開始] --> B[處理邏輯]\n    B --> C[結束]',
+                updatedAt: nowStr
+            };
+
+            forceCollapseAll = false;
+            functionsDB.unshift(newFn);
+            syncToLocalStorage();
+            selectFunction(newId);
+            showToast('已建立新函數！編輯後請按「💾 儲存並寫入 JSON」');
+        }
+
+        // 複製當前選中的函數到相同標籤分類（自動遞增版本或加上 _Copy）
+        function duplicateCurrentFunction() {
+            if (!currentId) {
+                showToast('請先在左側選擇要複製的函數！', true);
+                return;
+            }
+            saveCurrentFunctionToMemory();
+
+            const src = functionsDB.find(item => item.id === currentId);
+            if (!src) return;
+
+            const newId = 'fn_' + Date.now();
+            const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+
+            let nextVersion = src.version || 'v1.0';
+            const verMatch = nextVersion.match(/^(.*?)(\d+)$/);
+            if (verMatch) {
+                nextVersion = verMatch[1] + (parseInt(verMatch[2], 10) + 1);
+            } else {
+                nextVersion = nextVersion + '_Copy';
+            }
+
+            const clonedFn = {
+                id: newId,
+                name: src.name,
+                version: nextVersion,
+                tags: Array.isArray(src.tags) && src.tags.length > 0 ? [...src.tags] : ['未分類'],
+                desc: src.desc || '',
+                params: Array.isArray(src.params) ? src.params.map(p => ({ ...p })) : [],
+                returns: Array.isArray(src.returns) ? src.returns.map(r => ({ ...r })) : [],
+                vars: Array.isArray(src.vars) ? src.vars.map(v => ({ ...v })) : [],
+                code: src.code || '',
+                mermaid: src.mermaid || '',
+                updatedAt: nowStr
+            };
+
+            forceCollapseAll = false;
+            functionsDB.unshift(clonedFn);
+            syncToLocalStorage();
+            selectFunction(newId);
+            showToast(`📑 已複製【${src.name}】至相同分類（版本：${nextVersion}）！`);
+        }
+
+        function selectFunction(id) {
+            if (currentId && currentId !== id) {
+                saveCurrentFunctionToMemory();
+            }
+
+            const fn = functionsDB.find(item => item.id === id);
+            if (!fn) return;
+
+            currentId = id;
+            document.getElementById('empty-state').classList.add('hidden');
+            document.getElementById('editor-container').classList.remove('hidden');
+
+            document.getElementById('header-func-title').textContent = fn.name || '未命名函數';
+            document.getElementById('last-updated').textContent = fn.updatedAt ? '最後更新: ' + fn.updatedAt : '';
+            document.getElementById('inp-name').value = fn.name || '';
+            document.getElementById('inp-version').value = fn.version || 'V1';
+            document.getElementById('inp-tags').value = Array.isArray(fn.tags) ? fn.tags.join(', ') : '';
+            document.getElementById('inp-desc').value = fn.desc || '';
+            document.getElementById('code-editor').value = fn.code || '';
+            document.getElementById('mermaid-code').value = fn.mermaid || '';
+
+            populateTable('tbl-params', fn.params || []);
+            populateTable('tbl-returns', fn.returns || []);
+            populateTable('tbl-vars', fn.vars || []);
+
+            renderList();
+            renderMermaidDiagram();
+        }
+
+        function populateTable(tableId, rows) {
+            const tbody = document.getElementById(tableId).querySelector('tbody');
+            tbody.innerHTML = '';
+            if (rows.length === 0) {
+                addTableRow(tableId, '', '');
+            } else {
+                rows.forEach(r => addTableRow(tableId, r.key, r.val));
+            }
+        }
+
+        function addTableRow(tableId, keyVal = '', descVal = '') {
+            const tbody = document.getElementById(tableId).querySelector('tbody');
+            const tr = document.createElement('tr');
+
+            const tdKey = document.createElement('td');
+            const inpKey = document.createElement('input');
+            inpKey.type = 'text';
+            inpKey.value = keyVal;
+            inpKey.placeholder = '名稱/數值';
+            tdKey.appendChild(inpKey);
+
+            const tdVal = document.createElement('td');
+            const inpVal = document.createElement('input');
+            inpVal.type = 'text';
+            inpVal.value = descVal;
+            inpVal.placeholder = '解說說明...';
+            tdVal.appendChild(inpVal);
+
+            const tdAct = document.createElement('td');
+            tdAct.className = 'col-action';
+            const btnDel = document.createElement('button');
+            btnDel.textContent = '🗑️';
+            btnDel.style.padding = '2px 6px';
+            btnDel.onclick = () => tr.remove();
+            tdAct.appendChild(btnDel);
+
+            tr.appendChild(tdKey);
+            tr.appendChild(tdVal);
+            tr.appendChild(tdAct);
+            tbody.appendChild(tr);
+        }
+
+        function readTableData(tableId) {
+            const rows = [];
+            const trs = document.getElementById(tableId).querySelectorAll('tbody tr');
+            trs.forEach(tr => {
+                const inputs = tr.querySelectorAll('input');
+                const k = inputs[0].value.trim();
+                const v = inputs[1].value.trim();
+                if (k || v) {
+                    rows.push({ key: k, val: v });
+                }
+            });
+            return rows;
+        }
+
+        function saveCurrentFunctionToMemory() {
+            if (!currentId) return;
+            const idx = functionsDB.findIndex(item => item.id === currentId);
+            if (idx === -1) return;
+
+            const name = document.getElementById('inp-name').value.trim() || '未命名函數';
+            const version = document.getElementById('inp-version').value.trim() || 'V1';
+            const tagsRaw = document.getElementById('inp-tags').value.replace(/，/g, ',');
+            const tags = tagsRaw.split(',').map(t => t.trim()).filter(t => t);
+            const desc = document.getElementById('inp-desc').value;
+            const code = document.getElementById('code-editor').value;
+            const mermaidCode = document.getElementById('mermaid-code').value;
+            const nowStr = new Date().toLocaleString('zh-TW', { hour12: false });
+
+            functionsDB[idx] = {
+                ...functionsDB[idx],
+                name: name,
+                version: version,
+                tags: tags,
+                desc: desc,
+                params: readTableData('tbl-params'),
+                returns: readTableData('tbl-returns'),
+                vars: readTableData('tbl-vars'),
+                code: code,
+                mermaid: mermaidCode,
+                updatedAt: nowStr
+            };
+
+            document.getElementById('header-func-title').textContent = name;
+            document.getElementById('last-updated').textContent = '最後更新: ' + nowStr;
+
+            syncToLocalStorage();
+            renderList();
+        }
+
+        async function deleteCurrentFunction() {
+            if (!currentId) {
+                showToast('請先選擇要刪除的函數！', true);
+                return;
+            }
+            const fn = functionsDB.find(item => item.id === currentId);
+            if (!fn) return;
+            const label = `${fn.name || '未命名函數'} (${fn.version || 'v1.0'})`;
+            if (!confirm(`確定要刪除【${label}】嗎？\n按下確定後將從清單移除（若已綁定實體檔也會一併更新）。`)) return;
+
+            functionsDB = functionsDB.filter(item => item.id !== currentId);
+            currentId = null;
+            syncToLocalStorage();
+            renderList();
+
+            if (functionsDB.length > 0) {
+                selectFunction(functionsDB[0].id);
+            } else {
+                document.getElementById('editor-container').classList.add('hidden');
+                document.getElementById('empty-state').classList.remove('hidden');
+            }
+
+            if (boundFileHandle) {
+                await saveAndExportDirect();
+            } else {
+                showToast('函數已從暫存刪除');
+            }
+        }
+
+        function copyCodeToClipboard() {
+            const codeArea = document.getElementById('code-editor');
+            if (!codeArea.value) {
+                showToast('程式碼區目前是空的！', true);
+                return;
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(codeArea.value).then(() => {
+                    showToast('📋 程式碼已成功複製到剪貼簿！');
+                }).catch(() => fallbackCopy(codeArea));
+            } else {
+                fallbackCopy(codeArea);
+            }
+        }
+
+        function fallbackCopy(textarea) {
+            textarea.select();
+            document.execCommand('copy');
+            showToast('📋 程式碼已複製到剪貼簿！');
+        }
+
+        function setupDragAndDrop() {
+            document.body.addEventListener('dragover', e => {
+                e.preventDefault();
+            });
+            document.body.addEventListener('drop', e => {
+                e.preventDefault();
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    const file = e.dataTransfer.files[0];
+                    if (file.name.endsWith('.json')) {
+                        const reader = new FileReader();
+                        reader.onload = ev => {
+                            boundFileHandle = null;
+                            parseAndLoadJsonText(ev.target.result, file.name);
+                        };
+                        reader.readAsText(file);
+                    } else {
+                        showToast('請拖曳 .json 格式的資料庫檔案！', true);
+                    }
+                }
+            });
+        }
+
+        function setupCodeEditorTab() {
+            const editor = document.getElementById('code-editor');
+            editor.addEventListener('keydown', function(e) {
+                if (e.key === 'Tab') {
+                    e.preventDefault();
+                    const start = this.selectionStart;
+                    const end = this.selectionEnd;
+                    this.value = this.value.substring(0, start) + "\t" + this.value.substring(end);
+                    this.selectionStart = this.selectionEnd = start + 1;
+                }
+            });
+        }
+
+        function setupShortcutKeys() {
+            document.addEventListener('keydown', function(e) {
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                    e.preventDefault();
+                    saveAndExportDirect();
+                }
+            });
+        }
+
+        async function renderMermaidDiagram() {
+            const code = document.getElementById('mermaid-code').value.trim();
+            const previewEl = document.getElementById('mermaid-preview');
+
+            if (!code) {
+                previewEl.innerHTML = '<span style="color:#666;">尚未輸入流程圖語法</span>';
+                return;
+            }
+
+            if (typeof mermaid === 'undefined' || window.mermaidLoadFailed) {
+                previewEl.innerHTML = '<div style="text-align:left; width:100%; color:#333;">' +
+                    '<strong>[未偵測到本地 mermaid.min.js，顯示原始語法]</strong><pre style="white-space:pre-wrap;">' +
+                    code.replace(/</g, '&lt;') + '</pre></div>';
+                return;
+            }
+
+            try {
+                const graphId = 'mermaid_svg_' + Date.now();
+                const { svg } = await mermaid.render(graphId, code);
+                previewEl.innerHTML = svg;
+            } catch (err) {
+                previewEl.innerHTML = '<span style="color:#d9534f;">語法解析中或有誤，請檢查 Mermaid 語法格式</span>';
+            }
+        }
+    </script>
+</body>
+</html>
